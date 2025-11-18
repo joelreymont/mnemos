@@ -1,5 +1,5 @@
 .PHONY: help install test test-backend test-frontend test-api test-all \
-        validate-backend build-frontend dev-frontend \
+        validate-backend frontend dev-frontend \
         start-backend stop-backend clean \
         ci check-sbcl check-node
 
@@ -65,7 +65,7 @@ test-backend: check-sbcl ## Run backend unit tests (requires SBCL)
 	cd packages/backend-v2 && ./test-backend.sh
 	@echo "$(GREEN)✓ Backend tests passed$(NC)"
 
-test-frontend: check-types build-frontend ## Run frontend tests
+test-frontend: check-types frontend ## Run frontend tests
 	@echo "$(GREEN)✓ Frontend tests passed$(NC)"
 
 test-api: ## Run API integration tests (requires running backend)
@@ -83,12 +83,12 @@ test-all: test test-api ## Run all tests including API integration
 
 ##@ Build
 
-build-frontend: check-node ## Build frontend for production
+frontend: check-node ## Build frontend for production
 	@echo "$(CYAN)Building frontend...$(NC)"
 	cd packages/ui-v2 && npm run build
 	@echo "$(GREEN)✓ Frontend built successfully$(NC)"
 
-build: build-frontend ## Build all packages
+build: frontend ## Build all packages
 	@echo "$(GREEN)✓ All packages built$(NC)"
 
 ##@ Development
@@ -137,7 +137,7 @@ dev: start-backend-bg ## Start full development environment
 
 ##@ Continuous Integration
 
-ci: validate-backend check-types build-frontend ## Run CI pipeline (no backend tests)
+ci: validate-backend check-types frontend ## Run CI pipeline (no backend tests)
 	@echo "$(GREEN)✓ CI pipeline passed$(NC)"
 
 ci-full: install test-all ## Run full CI pipeline with all tests
