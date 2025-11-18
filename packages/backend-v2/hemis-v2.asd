@@ -42,6 +42,10 @@
                   :components
                   ((:file "hot-reload")
                    (:file "api-docs")))
+                 (:module "backup"
+                  :serial t
+                  :components
+                  ((:file "manager")))
                  (:module "notes"
                   :serial t
                   :components
