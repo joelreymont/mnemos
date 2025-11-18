@@ -42,11 +42,11 @@ Hemis is now production-ready with:
 
 **Statistics:**
 - 125+ files, 15,400+ lines of code
-- 217/217 tests passing (172 backend + 45 UI) across 12 test suites
+- 295/295 tests passing (172 backend + 123 UI) across 13 test suites
 - 11 packages, 18+ tools
 - Full deployment and testing documentation
 
-See [DEPLOYMENT.md](./deployment/DEPLOYMENT.md) for deployment instructions and [SESSION-STATE.md](./SESSION-STATE.md) for detailed development history.
+See [TESTING.md](./TESTING.md) for comprehensive testing guide, [DEPLOYMENT.md](./deployment/DEPLOYMENT.md) for deployment instructions, and [SESSION-STATE.md](./SESSION-STATE.md) for detailed development history.
 
 ## Repository Structure
 
@@ -198,6 +198,54 @@ Hemis includes an MCP (Model Context Protocol) server that allows AI assistants 
 - Test changes interactively
 
 This enables AI-driven development where the AI can help build Hemis itself!
+
+## Testing
+
+Hemis has comprehensive test coverage with **295 tests** across backend and UI:
+
+### Quick Test Commands
+
+```bash
+# Run all backend tests (172 tests)
+./scripts/verify-all-tests.sh
+
+# Run all UI tests headless (123 tests)
+cd packages/ui-tests && npm test
+
+# Run UI tests with visible browser
+npm run test:headed
+
+# Run UI tests in debug mode
+npm run test:debug
+```
+
+### Test Coverage
+
+- **Backend Tests** - 172 tests across 11 suites
+  - AST parsing and manipulation
+  - Symbol table operations
+  - Code indexing and search
+  - LLM integration
+  - Performance optimization
+  - Security validation
+  - Server and JSON-RPC
+
+- **UI Tests** - 123 tests across 3 browsers (Chromium, Firefox, WebKit)
+  - UI functionality and layout
+  - Accessibility
+  - Error handling
+  - WebSocket integration
+  - User interactions
+  - Cross-browser compatibility
+
+### Continuous Testing
+
+All tests run completely headless (no GUI required) making them perfect for:
+- CI/CD pipelines
+- Pre-commit hooks
+- Automated testing environments
+
+**For detailed testing documentation, see [TESTING.md](./TESTING.md)**
 
 ## Architecture
 
