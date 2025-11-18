@@ -20,7 +20,9 @@
                   :serial t
                   :components
                   ((:file "errors")
-                   (:file "retry")))
+                   (:file "retry")
+                   (:file "validation")
+                   (:file "rate-limit")))
                  (:module "cache"
                   :serial t
                   :components
