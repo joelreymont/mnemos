@@ -41,4 +41,12 @@
 
    ;; Convenience functions
    #:parse-lisp-file
-   #:extract-lisp-symbols))
+   #:extract-lisp-symbols
+
+   ;; Python parser
+   #:parse-python-file
+   #:extract-python-functions
+   #:extract-python-classes
+   #:extract-python-variables
+   #:extract-python-imports
+   #:register-python-parser))
