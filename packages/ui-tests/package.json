@@ -1,0 +1,25 @@
+{
+  "name": "@hemis/ui-tests",
+  "version": "0.1.0",
+  "description": "Headless UI tests for Hemis",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:debug": "playwright test --debug",
+    "test:ui": "playwright test --ui",
+    "test:report": "playwright show-report",
+    "install:browsers": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.40.0"
+  },
+  "keywords": [
+    "hemis",
+    "testing",
+    "headless",
+    "playwright"
+  ],
+  "author": "Hemis Project",
+  "license": "MIT"
+}
