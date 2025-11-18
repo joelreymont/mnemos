@@ -8,16 +8,52 @@ Common Lisp backend for Hemis v2 second brain system.
 - Note CRUD operations
 - Two-way note linking with [[Title]id://123] format
 - Hierarchical tags with #tag/sub-tag syntax
-- AST node attachment support
-- Comprehensive test suite
+- AST parsing (JavaScript regex-based stub, tree-sitter ready)
+- AST node attachment and tracking
+- JSON-RPC API endpoints
+- Comprehensive test suite (45+ tests)
 
 ## Development
+
+### Quick Start
+
+```bash
+# Run demo script
+./demo-api.lisp
+
+# This will:
+# - Create a demo database
+# - Create sample notes with links
+# - Parse JavaScript code
+# - Demonstrate all API features
+```
 
 ### Load System
 
 ```lisp
 (ql:quickload :hemis-v2)
 (hemis-v2.notes:init-database "test.db")
+```
+
+### API Example
+
+```lisp
+;;; Create a note
+(let ((params (make-hash-table :test 'equal)))
+  (setf (gethash "title" params) "My Note")
+  (setf (gethash "content" params) "Note content")
+  (hemis-v2.api:notes-create params))
+
+;;; Search notes
+(let ((params (make-hash-table :test 'equal)))
+  (setf (gethash "q" params) "search term")
+  (hemis-v2.api:search-notes params))
+
+;;; Parse code
+(let ((params (make-hash-table :test 'equal)))
+  (setf (gethash "file_path" params) "/path/to/file.js")
+  (setf (gethash "language" params) "javascript")
+  (hemis-v2.api:ast-parse params))
 ```
 
 ### Run Tests
@@ -46,15 +82,16 @@ Or in REPL:
 - `queries.lisp` - Tag-based queries
 
 ### AST
-- `parser.lisp` - Tree-sitter integration (stub)
-- `tracking.lisp` - AST node tracking
-- `attachment.lisp` - Note-to-AST mapping
+- `parser.lisp` - JavaScript parsing (regex-based, tree-sitter ready)
+- `tracking.lisp` - AST node tracking and change detection
+- `attachment.lisp` - Note-to-AST mapping and lifecycle
 
-### API
-- `notes-api.lisp` - JSON-RPC endpoints for notes
-- `ast-api.lisp` - AST parsing endpoints
-- `tags-api.lisp` - Tag management endpoints
-- `search-api.lisp` - Search endpoints
+### API (JSON-RPC)
+- `notes-api.lisp` - Note CRUD, list, backlinks
+- `ast-api.lisp` - Parse files, get node info
+- `tags-api.lisp` - Create tags, get tree, filter notes
+- `search-api.lisp` - Full-text search, autocomplete
+- `server.lisp` - JSON-RPC request handler
 
 ## Database Schema
 
@@ -65,12 +102,36 @@ See `database.lisp` for complete schema including:
 - `note_tags` junction table
 - `notes_fts` FTS5 virtual table
 
+## JSON-RPC API Methods
+
+### Notes
+- `notes.create` - Create a new note
+- `notes.get` - Get note by ID
+- `notes.update` - Update note fields
+- `notes.delete` - Delete a note
+- `notes.list` - List notes with filters
+- `notes.backlinks` - Get notes linking to this note
+
+### AST
+- `ast.parse` - Parse a file and return AST
+- `ast.nodeInfo` - Get AST node at position
+
+### Tags
+- `tags.create` - Create hierarchical tag
+- `tags.tree` - Get tag tree
+- `tags.notes` - Get notes with tag
+
+### Search
+- `search.notes` - Full-text search
+- `search.suggestions` - Autocomplete suggestions
+
 ## Testing
 
-35+ tests covering:
-- Database initialization
+45+ tests covering:
+- Database initialization and schema
 - Note CRUD operations
 - Link creation and backlinks
-- Tag hierarchy
+- Tag hierarchy and queries
 - Full-text search
-- AST attachment
+- AST parsing and tracking
+- JSON-RPC API endpoints
