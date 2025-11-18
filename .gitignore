@@ -1,0 +1,123 @@
+# Compiled Lisp files
+*.fasl
+*.fas
+*.lib
+*.x86f
+*.ufasl
+*.dfsl
+*.o
+*.so
+*.dylib
+
+# ASDF build cache
+.fasls/
+*.asd~
+
+# Quicklisp
+quicklisp/
+.quicklisp/
+
+# SBCL core files
+*.core
+
+# Emacs
+*~
+\#*\#
+.\#*
+.dir-locals.el
+*.elc
+auto-save-list
+tramp
+.\#*
+
+# SLY/SLIME
+.slynk-port
+.slime-port
+.nrepl-port
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnp/
+.pnp.js
+.npm
+.yarn/
+dist/
+build/
+
+# Dependencies
+*.log
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Build output
+/build/
+/dist/
+*.app
+*.dmg
+*.pkg
+
+# Test coverage
+coverage/
+*.lcov
+
+# Temporary files
+/tmp/
+/temp/
+*.tmp
+
+# Models (can be large)
+models/*.gguf
+models/*.bin
+
+# Indexes and caches
+*.sqlite
+*.db
+cache/
+
+# macOS application bundle
+*.app/
+
+# Development
+*.orig
+*.rej
+
+# Session files
+.session
+
+# Logs
+logs/
+*.log
+
+# Downloaded models
+packages/llm-runner/models/*.gguf
+packages/llm-runner/models/*.bin
+
+# Index data
+.hemis/
+*.hemis-index
+
+# Backup files
+*.bak
+*.backup
