@@ -2,8 +2,8 @@
 
 **Last Updated:** 2025-11-18
 **Session Branch:** claude/hemis-second-brain-015pCzukLuhho1hpijeKLQpC
-**Current Phase:** Phase 5 COMPLETE - macOS Application Bundle
-**Status:** Phases 1-5 complete, standalone macOS app with default `make` target
+**Current Phase:** Phase 5 COMPLETE - macOS & Linux Distribution
+**Status:** Phases 1-5 complete, standalone builds for macOS and Linux
 
 ## Quick Resume
 
@@ -505,6 +505,64 @@ make develop      # Development mode with hot reload
 - Makefile (updated - new default target, app targets, develop target)
 - packages/backend-v2/src/api/http-server.lisp (updated - static file serving)
 - packages/backend-v2/start-server.lisp (updated - static-dir support)
+
+### Phase 5b: Linux Distribution Support - ADDED
+
+**Extended Phase 5 to include Linux builds:**
+
+1. **Linux Build Script** - scripts/build-linux.sh
+   - Creates directory-based distribution structure
+   - Builds SBCL binary (same as macOS)
+   - Organizes files into bin/, static/, data/ directories
+   - Creates launcher script with environment setup
+   - Generates README.txt for end users
+   - Creates tarball for distribution (hemis-linux-x86_64.tar.gz)
+
+2. **Distribution Structure**
+   ```
+   hemis-linux/
+   ├── hemis                    # Launcher script
+   ├── bin/hemis                # SBCL binary
+   ├── static/                  # Frontend files
+   ├── data/                    # Database directory
+   └── README.txt
+   ```
+
+3. **Makefile Updates**
+   - Added `linux` target - builds Linux distribution
+   - Added `linux-test` target - builds and tests
+   - Added `linux-clean` target - cleans Linux artifacts
+   - Updated .PHONY declarations
+
+4. **Documentation**
+   - Created README_LINUX.md - Complete Linux distribution guide
+   - Documented tarball distribution
+   - Included system-wide and user installation instructions
+   - Covered all Linux distributions (Ubuntu, Debian, Fedora, Arch, etc.)
+
+**Key Achievement:** Hemis can now be distributed as a standalone package for both macOS (.app bundle) and Linux (tarball), requiring no dependencies on target systems.
+
+**Usage:**
+```bash
+# macOS
+make              # Build Hemis.app
+make app-run      # Build and run
+
+# Linux
+make linux        # Build hemis-linux/
+cd dist/hemis-linux && ./hemis  # Run
+```
+
+**Distribution Ready:**
+- macOS: Hemis.app (can be signed and notarized)
+- Linux: hemis-linux-x86_64.tar.gz (portable tarball)
+
+**Files Created This Phase:**
+- scripts/build-linux.sh (new)
+- README_LINUX.md (new)
+- Makefile (updated - linux targets)
+
+**Testing Note:** Linux build tested in containerized environment. Full testing requires Quicklisp installation in non-containerized environment.
 
 ## Next Actions
 

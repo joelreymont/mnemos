@@ -2,7 +2,8 @@
         validate-backend frontend dev-frontend \
         start-backend stop-backend clean \
         ci check-sbcl check-node \
-        app app-run app-clean develop stop-dev
+        app app-run app-clean develop stop-dev \
+        linux linux-test linux-clean
 
 # Default target
 .DEFAULT_GOAL := app
@@ -36,6 +37,22 @@ app-clean: ## Clean macOS app build artifacts
 	@rm -rf dist/Hemis.app
 	@rm -f packages/backend-v2/hemis
 	@echo "$(GREEN)✓ App build cleaned$(NC)"
+
+linux: check-sbcl check-node install-backend ## Build Linux distribution
+	@echo "$(CYAN)Building Hemis for Linux...$(NC)"
+	@./scripts/build-linux.sh
+
+linux-test: linux ## Build and test Linux distribution
+	@echo "$(CYAN)Testing Linux build...$(NC)"
+	@cd dist/hemis-linux && ./hemis --version
+	@echo "$(GREEN)✓ Linux build test passed$(NC)"
+
+linux-clean: ## Clean Linux build artifacts
+	@echo "$(CYAN)Cleaning Linux build...$(NC)"
+	@rm -rf dist/hemis-linux
+	@rm -f dist/hemis-linux-x86_64.tar.gz
+	@rm -f packages/backend-v2/hemis
+	@echo "$(GREEN)✓ Linux build cleaned$(NC)"
 
 ##@ Installation
 
