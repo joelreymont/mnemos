@@ -48,6 +48,21 @@ Hemis is now production-ready with:
 
 See [TESTING.md](./TESTING.md) for comprehensive testing guide, [DEPLOYMENT.md](./deployment/DEPLOYMENT.md) for deployment instructions, and [SESSION-STATE.md](./SESSION-STATE.md) for detailed development history.
 
+## 📖 Documentation Quick Reference
+
+**New to Hemis?** Start here:
+- 🚀 **[GETTING_STARTED_V2.md](./GETTING_STARTED_V2.md)** - Get up and running quickly
+- 🛠️ **[DEVELOPMENT.md](./DEVELOPMENT.md)** - Complete development guide
+- ✅ **[TESTING_CHECKLIST.md](./TESTING_CHECKLIST.md)** - Verify everything works
+
+**Building for distribution:**
+- 🍎 **[README_MACOS_APP.md](./README_MACOS_APP.md)** - macOS builds, signing, and notarization
+- 🐧 **[README_LINUX.md](./README_LINUX.md)** - Linux distribution packages
+
+**Need help?**
+- Run `make help` to see all available commands
+- See [Documentation Index](#documentation-index) below for complete list
+
 ## Repository Structure
 
 This is a monorepo containing all Hemis components:
@@ -299,14 +314,93 @@ See [docs/specs/Hemis-Book.md](./docs/specs/Hemis-Book.md) for full architecture
 - **Log Management**: Automatic log rotation and retention
 - **Environment Profiles**: Development, staging, and production configurations
 
-## Documentation
+## Documentation Index
 
-- **[DEPLOYMENT.md](./deployment/DEPLOYMENT.md)** - Production deployment guide
-- **[SESSION-STATE.md](./SESSION-STATE.md)** - Complete development history
+### 📚 Quick Start Guides
+
+- **[GETTING_STARTED_V2.md](./GETTING_STARTED_V2.md)** - Complete getting started guide for Hemis v2
+- **[QUICK-START.md](./QUICK-START.md)** - Quick reference for common tasks
+
+### 👥 User Guides
+
+- **[README_MACOS_APP.md](./README_MACOS_APP.md)** - Building and distributing macOS applications
+- **[README_LINUX.md](./README_LINUX.md)** - Building and distributing Linux applications
+
+### 🛠️ Development Guides
+
+- **[DEVELOPMENT.md](./DEVELOPMENT.md)** - **⭐ START HERE** - Comprehensive development guide covering:
+  - Development workflow and best practices
+  - Building for macOS and Linux
+  - Code signing and notarization
+  - Troubleshooting and tips
+- **[HEADLESS_TESTING.md](./HEADLESS_TESTING.md)** - Testing infrastructure without GUI
+- **[docs/guides/HEADLESS-TESTING.md](./docs/guides/HEADLESS-TESTING.md)** - Additional testing documentation
+
+### ✅ Testing & Quality Assurance
+
+- **[TESTING_CHECKLIST.md](./TESTING_CHECKLIST.md)** - **⭐ COMPREHENSIVE** - Complete testing checklist for both macOS and Linux:
+  - Prerequisites and setup
+  - Installation tests
+  - Structure validation
+  - Build tests (macOS and Linux)
+  - Development mode tests
+  - Backend unit tests
+  - API integration tests
+  - Code signing and notarization
+  - Distribution verification
+  - Performance and security tests
+- **[TESTING.md](./TESTING.md)** - Testing guide for Hemis v1
+- **[TEST_RESULTS.md](./TEST_RESULTS.md)** - Latest test results and status
+- **[QUICKSTART-UI-TESTING.md](./QUICKSTART-UI-TESTING.md)** - UI testing quick start
+
+### 🔌 Integration & API
+
+- **[INTEGRATION_GUIDE.md](./INTEGRATION_GUIDE.md)** - Integration guide for connecting with Hemis
+- **[docs/api/](./docs/api/)** - API documentation
+
+### 📋 Implementation Plans
+
+- **[MACOS_APP_PLAN.md](./MACOS_APP_PLAN.md)** - macOS application bundle implementation plan
+- **[HEMIS-V2-PLAN.md](./HEMIS-V2-PLAN.md)** - Overall Hemis v2 plan
 - **[IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md)** - Complete implementation roadmap
-- **[docs/guides/HEADLESS-TESTING.md](./docs/guides/HEADLESS-TESTING.md)** - Testing without GUI
+- **Phase Plans:**
+  - [PHASE-3-PLAN.md](./PHASE-3-PLAN.md)
+  - [PHASE-4-PLAN.md](./PHASE-4-PLAN.md)
+  - [PHASE-5-PLAN.md](./PHASE-5-PLAN.md)
+  - [PHASE-6-PLAN.md](./PHASE-6-PLAN.md)
+  - [PHASE-7-PLAN.md](./PHASE-7-PLAN.md)
+
+### 📖 Project History & Context
+
+- **[SESSION_CONTEXT.md](./SESSION_CONTEXT.md)** - **⭐ CURRENT** - Latest development history and context
+- **[SESSION-STATE.md](./SESSION-STATE.md)** - Previous session state
+- **[SESSION-CONTEXT.md](./SESSION-CONTEXT.md)** - Historical context
+- **[PROJECT-COMPLETION.md](./PROJECT-COMPLETION.md)** - Project completion status
+- **[ENHANCEMENTS-SUMMARY.md](./ENHANCEMENTS-SUMMARY.md)** - Summary of enhancements
+
+### 🚀 Deployment
+
+- **[deployment/DEPLOYMENT.md](./deployment/DEPLOYMENT.md)** - Production deployment guide (570 lines)
+
+### 🏗️ Architecture & Specifications
+
 - **[docs/specs/Hemis-Book.md](./docs/specs/Hemis-Book.md)** - Full specification
 - **[docs/architecture/](./docs/architecture/)** - Architecture documents
+- **[docs/specs/](./docs/specs/)** - Detailed specifications
+
+### 🛠️ Build System
+
+The project uses a comprehensive Makefile with 35+ targets:
+
+- `make` or `make app` - Build macOS application bundle (default)
+- `make linux` - Build Linux distribution
+- `make develop` - Start development mode with hot reload
+- `make test` - Run all tests
+- `make sign` - Code sign macOS app
+- `make notarize` - Notarize with Apple
+- `make help` - Show all available targets
+
+See [DEVELOPMENT.md](./DEVELOPMENT.md) for complete Makefile documentation.
 
 ## Contributing
 
