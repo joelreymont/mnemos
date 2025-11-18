@@ -28,6 +28,17 @@ test.describe('Hemis UI - WebSocket Integration', () => {
   });
 
   test('should update status when connection state changes', async ({ page }) => {
+    // Close WebSocket and prevent auto-reconnect
+    await page.evaluate(() => {
+      if (window.ws) {
+        window.ws.onclose = null; // Prevent auto-reconnect
+        window.ws.close();
+      }
+    });
+
+    // Wait a moment for cleanup
+    await page.waitForTimeout(100);
+
     // Mock WebSocket to simulate connection states
     await page.evaluate(() => {
       window.updateStatus('Connected', 'connected');
