@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  hemis:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hemis:latest
+    container_name: hemis
+    restart: unless-stopped
+    ports:
+      - "${HEMIS_SERVER_PORT:-7777}:7777"
+    environment:
+      - HEMIS_ENV=${HEMIS_ENV:-production}
+      - HEMIS_SERVER_PORT=7777
+      - HEMIS_SERVER_HOST=0.0.0.0
+      - HEMIS_LOG_LEVEL=${HEMIS_LOG_LEVEL:-info}
+      - HEMIS_LLM_ENGINE=${HEMIS_LLM_ENGINE:-ollama}
+      - HEMIS_LLM_MODEL=${HEMIS_LLM_MODEL:-qwen2.5-coder:7b}
+      - HEMIS_LLM_HOST=${HEMIS_LLM_HOST:-host.docker.internal}
+      - HEMIS_LLM_PORT=${HEMIS_LLM_PORT:-11434}
+    volumes:
+      - hemis-data:/home/hemis/.hemis
+      - ./logs:/var/log/hemis:rw
+    networks:
+      - hemis-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7777/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    labels:
+      - "com.hemis.description=Hemis Backend Server"
+      - "com.hemis.version=0.1.0"
+
+volumes:
+  hemis-data:
+    driver: local
+    labels:
+      - "com.hemis.volume=data"
+
+networks:
+  hemis-network:
+    driver: bridge
+    labels:
+      - "com.hemis.network=backend"

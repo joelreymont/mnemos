@@ -1,0 +1,50 @@
+# Version control
+.git
+.gitignore
+
+# Documentation
+*.md
+docs/
+
+# Build artifacts
+*.fasl
+*.o
+*.so
+*.dylib
+
+# Node modules (UI)
+packages/ui/node_modules/
+packages/ui/dist/
+packages/ui/build/
+
+# Logs
+*.log
+logs/
+
+# Cache
+*.cache
+.hemis/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Test files (optional - remove if you want tests in image)
+test-*.lisp
+tests/
+
+# Scripts that don't need to be in the image
+scripts/dev.sh
+scripts/test.sh

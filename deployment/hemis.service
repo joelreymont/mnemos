@@ -1,0 +1,51 @@
+[Unit]
+Description=Hemis Backend Server
+After=network.target
+Documentation=https://github.com/hemis/hemis
+
+[Service]
+Type=forking
+User=hemis
+Group=hemis
+WorkingDirectory=/opt/hemis/packages/backend
+
+# Environment variables
+Environment="HEMIS_ENV=production"
+Environment="HEMIS_SERVER_PORT=7777"
+Environment="HEMIS_SERVER_HOST=0.0.0.0"
+Environment="HEMIS_LOG_LEVEL=info"
+Environment="HEMIS_LOG_FILE=/var/log/hemis/hemis.log"
+
+# Additional environment from file (optional)
+EnvironmentFile=-/etc/hemis/hemis.env
+
+# PID file
+PIDFile=/var/run/hemis/hemis.pid
+
+# Startup script
+ExecStart=/opt/hemis/scripts/hemis-start.sh
+ExecStop=/opt/hemis/scripts/hemis-stop.sh
+ExecReload=/bin/kill -HUP $MAINPID
+
+# Restart policy
+Restart=on-failure
+RestartSec=10s
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log/hemis /var/run/hemis /opt/hemis/packages/backend/.hemis
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=hemis
+
+[Install]
+WantedBy=multi-user.target
