@@ -85,7 +85,14 @@
       :serial t
       :components
       ((:file "package")
-       (:file "git"))))))
+       (:file "git")))
+
+     ;; Statistics and analytics
+     (:module "stats"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "project-stats"))))))
 
   :in-order-to ((test-op (test-op "hemis/tests"))))
 
