@@ -10,12 +10,31 @@
                #:trivial-types
                #:cl-ppcre
                #:hunchentoot
-               #:cl-who)
+               #:cl-who
+               #:bordeaux-threads)
   :serial t
   :components ((:module "src"
                 :serial t
                 :components
-                ((:module "notes"
+                ((:module "core"
+                  :serial t
+                  :components
+                  ((:file "errors")
+                   (:file "retry")))
+                 (:module "cache"
+                  :serial t
+                  :components
+                  ((:file "lru")
+                   (:file "manager")))
+                 (:module "config"
+                  :serial t
+                  :components
+                  ((:file "manager")))
+                 (:module "logging"
+                  :serial t
+                  :components
+                  ((:file "logger")))
+                 (:module "notes"
                   :serial t
                   :components
                   ((:file "package")

@@ -94,7 +94,9 @@ models/*.bin
 # Indexes and caches
 *.sqlite
 *.db
-cache/
+# Runtime caches (but not src/cache/ source code)
+.cache/
+tmp/cache/
 
 # macOS application bundle
 *.app/
