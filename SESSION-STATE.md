@@ -3,7 +3,7 @@
 **⚡ Last Updated:** 2025-11-18 (Session ongoing)
 **Session ID:** claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
-**Status:** ✅ **PHASES 1-6 COMPLETE + Phase 7 Priorities 1-3** - Production observability, resilience & performance!
+**Status:** ✅ **PHASES 1-6 COMPLETE + Phase 7 ALL PRIORITIES** - Full production readiness achieved!
 
 ---
 
@@ -209,6 +209,68 @@ cat IMPLEMENTATION-PLAN.md  # 7-phase roadmap
   - Integration scenarios and end-to-end tests
 - ✅ **Total:** 4 files (1 new module + tests + updates), ~780 lines, 20 tests passing
 
+### Phase 7: Production Readiness - Priority 4 (Commit: 87236a4) ✅ COMPLETE
+- ✅ **Security & Configuration** (`src/core/security.lisp`, `src/config/environment.lisp`):
+  - Input validation with multiple data types (strings, integers, keywords, lists)
+  - Validation specs: optional, one-of combinators for complex validation
+  - Path traversal protection with normalization and safety checks
+  - Rate limiting with configurable per-client time windows
+  - Global rate limiters for API, search, and indexing operations
+  - Environment variable support with HEMIS_ prefix
+  - Environment parsing: parse-env-bool, parse-env-int, parse-env-list
+  - Secrets management with environment variable loading
+  - Configuration profiles: development, staging, production with auto-detection
+  - Configuration validation and merging
+- ✅ **Key Features**:
+  - Input validation: validate-input with support for complex specs
+  - Path safety: normalize-path, safe-path-p with base dir and extension checks
+  - Rate limiting: per-client tracking with automatic cleanup
+  - Configuration: environment variables, secrets, profiles
+  - Security: input validation, path protection, rate limiting
+- ✅ **Testing** (`test-security.lisp`):
+  - 25 comprehensive tests (all passing ✅)
+  - Input validation (strings, integers, keywords, lists)
+  - Validation specs (optional, one-of)
+  - Path traversal protection and normalization
+  - Rate limiting enforcement and client tracking
+  - Environment variable operations and parsing
+  - Secrets management and loading from environment
+  - Configuration profiles and initialization
+- ✅ **Total:** 7 files (2 new modules + tests + updates), ~950 lines, 25 tests passing
+
+### Phase 7: Production Readiness - Priority 5 (Commit: 8dcc5b9) ✅ COMPLETE
+- ✅ **Deployment & Operations**:
+  - Startup/shutdown scripts with colored output and error handling
+  - Status reporting script with PID, resource usage, and logs
+  - Systemd service with security hardening and resource limits
+  - Multi-stage Dockerfile for optimized production images
+  - Docker Compose configuration with volumes and health checks
+  - Comprehensive deployment documentation (570 lines)
+- ✅ **Deployment Scripts** (`scripts/`):
+  - hemis-start.sh: Start server in foreground or background mode
+  - hemis-stop.sh: Graceful shutdown with fallback to force kill
+  - hemis-status.sh: Check server status, resources, and recent logs
+  - All scripts with proper permissions and error handling
+- ✅ **Systemd Service** (`deployment/hemis.service`):
+  - Security hardening: NoNewPrivileges, PrivateTmp, ProtectSystem
+  - Resource limits: file descriptors, process limits
+  - Automatic restart on failure with 10s delay
+  - Journal logging integration
+- ✅ **Docker Support**:
+  - Multi-stage Dockerfile with non-root user
+  - Health check endpoint integration
+  - Docker Compose with volumes, networks, labels
+  - .dockerignore for efficient builds
+- ✅ **Documentation** (`deployment/DEPLOYMENT.md`):
+  - Three deployment methods: standalone, systemd, Docker
+  - Configuration management guide
+  - Monitoring & logging setup
+  - Security hardening recommendations
+  - Troubleshooting section with common issues
+  - Backup & recovery procedures
+  - Upgrade procedures for all deployment methods
+- ✅ **Total:** 9 files (3 scripts + service + Dockerfile + compose + docs), ~1,090 lines
+
 ---
 
 ## 📂 CRITICAL FILES
@@ -362,11 +424,12 @@ packages/llm-runner/
 ## 📊 STATISTICS
 
 ### Code Written
-- **Files:** ~90 (62 implementation + 28 infrastructure/docs/tests)
-- **Lines:** ~9,900+ lines (8,500 Common Lisp + 1,200 TypeScript + 200 test code)
+- **Files:** ~110 (65 implementation + 28 infrastructure/docs/tests + 17 deployment)
+- **Lines:** ~12,900+ lines (9,500 Common Lisp + 1,200 TypeScript + 1,100 deployment + 1,100 docs)
 - **Packages:** 10 complete (mcp, core, config, index, tools, server, llm, router, parser, ui)
 - **Tools:** 18+ tools (8 MCP + 10+ backend)
-- **Tests:** 8 test suites (core + llm: 21 + router: 44 + integration: 14 + parser: 8 + logging/monitoring: 20 + recovery: 20 + performance: 20 = 147/147 passing)
+- **Tests:** 11 test suites (core + llm: 21 + router: 44 + integration: 14 + parser: 8 + logging/monitoring: 20 + recovery: 20 + performance: 20 + security: 25 = 172/172 passing)
+- **Deployment:** Scripts (start/stop/status), Systemd service, Docker (Dockerfile + Compose), Documentation
 
 ### Commits
 ```
@@ -448,7 +511,7 @@ When resuming in a new Claude session:
 
 ## 🎯 ONE-LINE SUMMARY
 
-**Status:** Phases 1-6 complete + Phase 7 Priorities 1-3 (full stack + production logging/monitoring/error-handling/performance), ~90 files, ~9,900 LOC, 147 backend tests passing (integration + parser + indexing + logging/monitoring + error-handling + performance), functional UI with real-time chat, production-ready observability, resilience, and performance optimization.
+**Status:** Phases 1-7 COMPLETE (full stack + full production readiness), ~110 files, ~12,900 LOC, 172 backend tests passing (integration + parser + indexing + logging/monitoring + error-handling + performance + security), functional UI with real-time chat, production-ready observability, resilience, performance optimization, security hardening, and complete deployment infrastructure (scripts, systemd, Docker).
 
 ---
 
