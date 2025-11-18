@@ -26,6 +26,16 @@
    #:range-contains-position
    #:range-overlaps
 
+   ;; Symbol info
+   #:symbol-info
+   #:make-symbol-info
+   #:symbol-info-name
+   #:symbol-info-kind
+   #:symbol-info-location
+   #:symbol-info-docstring
+   #:symbol-info-signature
+   #:symbol-info-metadata
+
    ;; Utilities
    #:ensure-string
    #:ensure-keyword
