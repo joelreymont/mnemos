@@ -3,7 +3,7 @@
 **⚡ Last Updated:** 2025-11-18 (Session ongoing)
 **Session ID:** claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
-**Status:** ✅ **PHASES 1, 2 & 3 COMPLETE** - Ready for Phase 4
+**Status:** ✅ **PHASES 1, 2, 3 & 4 COMPLETE** - Ready for Phase 5
 
 ---
 
@@ -72,7 +72,7 @@ cat IMPLEMENTATION-PLAN.md  # 7-phase roadmap
 - ✅ **tests**: Core package tests passing
 - ✅ **Total:** 23 files, ~1,923 lines of Common Lisp
 
-### Phase 3: LLM Integration (Current)
+### Phase 3: LLM Integration (Commit: 2ddfe77)
 - ✅ **hemis.llm** (6 files): Client, prompts, tools, supervisor, conversation
 - ✅ **HTTP client**: Dexador-based (placeholder), OpenAI-compatible API
 - ✅ **Prompt templates**: System prompts, code explanation, symbol lookup
@@ -82,6 +82,17 @@ cat IMPLEMENTATION-PLAN.md  # 7-phase roadmap
 - ✅ **Tests**: 21 tests, all passing
 - ✅ **Documentation**: Complete README with usage examples
 - ✅ **Total:** 8 files (6 src + test + README), ~800 lines of Common Lisp
+
+### Phase 4: Command Router & Workflow Engine (Current)
+- ✅ **hemis.router** (5 files): Parser, workflow, context, orchestrator
+- ✅ **Command parser**: Intent detection, pattern matching, parameter extraction
+- ✅ **Workflow engine**: DAG-based workflows, topological sort, template system
+- ✅ **Context management**: Project/file/symbol tracking, history, LLM context assembly
+- ✅ **Orchestrator**: Route commands to tools/LLM/workflows, streaming support
+- ✅ **Workflow templates**: search-and-explain, lookup-and-usage
+- ✅ **Tests**: 44 tests, all passing
+- ✅ **Documentation**: Complete README with examples and API reference
+- ✅ **Total:** 7 files (5 src + test + README), ~1,100 lines of Common Lisp
 
 ---
 
@@ -116,6 +127,15 @@ cat IMPLEMENTATION-PLAN.md  # 7-phase roadmap
 - `src/supervisor.lisp` - Process management
 - `src/conversation.lisp` - Conversation state
 - `test-llm-runner.lisp` - Test suite (21 tests)
+- `README.md` - Usage documentation
+
+### Router (packages/router/)
+- `router.asd` - System definition
+- `src/parser.lisp` - Command parsing & intent detection
+- `src/workflow.lisp` - Workflow engine
+- `src/context.lisp` - Context management
+- `src/orchestrator.lisp` - Main orchestration logic
+- `test-router.lisp` - Test suite (44 tests)
 - `README.md` - Usage documentation
 
 ### Documentation (docs/)
@@ -215,19 +235,20 @@ packages/llm-runner/
 ## 📊 STATISTICS
 
 ### Code Written
-- **Files:** 54 (31 implementation + 23 infrastructure/docs)
-- **Lines:** ~3,800+ lines of Common Lisp
-- **Packages:** 7 complete (mcp, core, config, index, tools, server, llm)
+- **Files:** 61 (38 implementation + 23 infrastructure/docs)
+- **Lines:** ~4,900+ lines of Common Lisp
+- **Packages:** 8 complete (mcp, core, config, index, tools, server, llm, router)
 - **Tools:** 18+ tools (8 MCP + 10+ backend)
-- **Tests:** 2 test suites (core: passing, llm: 21/21 passing)
+- **Tests:** 3 test suites (core: passing, llm: 21/21 passing, router: 44/44 passing)
 
 ### Commits (Pending)
 ```
-[NEXT] - Phase 3 Complete: LLM Integration with Client, Prompts, and Tools
+[NEXT] - Phase 4 Complete: Command Router & Workflow Engine
+2ddfe77 - Phase 3 Complete: LLM Integration with Client, Prompts, and Tools
+f34fc47 - Add SESSION-STATE.md for immediate session resumption
 289caec - Update SESSION-CONTEXT.md to reflect Phase 2 completion
 e46d684 - Phase 2 Complete: Hemis Backend Core Implementation
 b6a6a75 - Phase 1 Complete: MCP Server & Repository Structure
-3af1011 - Base (initial commit)
 ```
 
 ---
@@ -296,7 +317,7 @@ When resuming in a new Claude session:
 
 ## 🎯 ONE-LINE SUMMARY
 
-**Status:** Phases 1, 2 & 3 complete (MCP server + backend core + LLM integration), 54 files, ~3,800 LOC, 21/21 tests passing, ready for Phase 4 (command routing).
+**Status:** Phases 1-4 complete (MCP server + backend core + LLM integration + command router), 61 files, ~4,900 LOC, 65/65 tests passing, ready for Phase 5 (UI development).
 
 ---
 
