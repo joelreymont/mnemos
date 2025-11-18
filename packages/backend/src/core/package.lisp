@@ -45,6 +45,7 @@
    #:make-string-hash-table
    #:hash-keys
    #:hash-values
+   #:generate-id
 
    ;; Error conditions
    #:hemis-error

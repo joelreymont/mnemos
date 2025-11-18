@@ -23,7 +23,7 @@
     (setf (gethash name *symbol-table*) symbol-info)
     (log-info "Added symbol: ~A (~A)" name (slot-value symbol-info 'hemis.core::kind))))
 
-(defun find-symbol (name)
+(defun lookup-symbol (name)
   "Find a symbol by name."
   (gethash name *symbol-table*))
 
@@ -47,7 +47,7 @@
 
 (defun find-definition (symbol-name)
   "Find the definition of a symbol."
-  (let ((symbol-info (find-symbol symbol-name)))
+  (let ((symbol-info (lookup-symbol symbol-name)))
     (when symbol-info
       (slot-value symbol-info 'hemis.core::location))))
 

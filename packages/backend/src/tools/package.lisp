@@ -7,7 +7,7 @@
                 #:log-info
                 #:log-error)
   (:import-from :hemis.index
-                #:find-symbol
+                #:lookup-symbol
                 #:find-usages
                 #:find-definition
                 #:current-project

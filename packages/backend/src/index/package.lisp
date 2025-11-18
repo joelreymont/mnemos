@@ -25,6 +25,9 @@
    #:load-project
    #:save-project
    #:project-exists-p
+   #:index-project
+   #:reindex-project
+   #:current-project
 
    ;; File scanning
    #:scan-directory
@@ -33,9 +36,11 @@
 
    ;; Symbol graph
    #:add-symbol
-   #:find-symbol
+   #:lookup-symbol
    #:find-usages
    #:find-definition
+   #:symbols-by-kind
+   #:all-symbols
 
    ;; Notes
    #:add-note

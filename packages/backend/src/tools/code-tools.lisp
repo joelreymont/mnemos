@@ -74,7 +74,7 @@
                               :description "Symbol name")))
     :required ("symbol"))
   (let* ((symbol-name (getf args :symbol))
-         (symbol-info (find-symbol symbol-name)))
+         (symbol-info (lookup-symbol symbol-name)))
     (if symbol-info
         (list :name (slot-value symbol-info 'hemis.core::name)
               :kind (slot-value symbol-info 'hemis.core::kind)

@@ -57,9 +57,9 @@
 
 (defun log-level-p (level)
   "Check if a log level should be output."
-  (let ((levels '(:debug :info :warn :error))
-        (current-idx (cl:position *log-level* levels))
-        (check-idx (cl:position level levels)))
+  (let* ((levels '(:debug :info :warn :error))
+         (current-idx (cl:position *log-level* levels))
+         (check-idx (cl:position level levels)))
     (>= check-idx current-idx)))
 
 (defun log-message (level format-string &rest args)
