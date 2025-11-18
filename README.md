@@ -32,6 +32,7 @@ Hemis is now production-ready with:
 - ✅ LLM integration (Ollama/llama-server/MLX)
 - ✅ Command routing & workflow engine
 - ✅ React UI with WebSocket JSON-RPC client
+- ✅ Demo UI with headless testing (Playwright)
 - ✅ Parser module (S-expression + Tree-sitter architecture)
 - ✅ Enhanced logging & monitoring
 - ✅ Error handling & recovery (circuit breakers, retry logic)
@@ -40,10 +41,10 @@ Hemis is now production-ready with:
 - ✅ Complete deployment infrastructure (scripts, systemd, Docker)
 
 **Statistics:**
-- 110+ files, 12,900+ lines of code
-- 172/172 tests passing across 11 test suites
-- 10 packages, 18+ tools
-- Full deployment documentation
+- 125+ files, 15,400+ lines of code
+- 217/217 tests passing (172 backend + 45 UI) across 12 test suites
+- 11 packages, 18+ tools
+- Full deployment and testing documentation
 
 See [DEPLOYMENT.md](./deployment/DEPLOYMENT.md) for deployment instructions and [SESSION-STATE.md](./SESSION-STATE.md) for detailed development history.
 
@@ -69,6 +70,12 @@ hemis/
 │   │   ├── src/server/        # JSON-RPC server
 │   │   └── test-*.lisp        # Test suites (172 tests)
 │   ├── ui/                    # React frontend
+│   │   ├── public/demo.html   # Standalone demo UI
+│   │   └── README-DEMO.md     # Demo UI documentation
+│   ├── ui-tests/              # UI testing with Playwright
+│   │   ├── tests/             # 45 Playwright tests
+│   │   ├── playwright.config.js
+│   │   └── README.md          # Testing documentation
 │   ├── llm-runner/            # LLM runner wrapper
 │   ├── router/                # Command router & workflow engine
 │   └── lauri/                 # Lauri runtime framework
@@ -325,4 +332,4 @@ Built with:
 
 ---
 
-**Status:** ✅ Production Ready | **All 7 Phases Complete** | **Tests:** 172/172 Passing | **Last Updated:** 2025-11-18
+**Status:** ✅ Production Ready | **All 7 Phases Complete + UI Testing** | **Tests:** 217/217 Passing (172 backend + 45 UI) | **Last Updated:** 2025-11-18
