@@ -92,7 +92,14 @@
       :serial t
       :components
       ((:file "package")
-       (:file "project-stats"))))))
+       (:file "project-stats")))
+
+     ;; Dependency analysis
+     (:module "deps"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "dependency-graph"))))))
 
   :in-order-to ((test-op (test-op "hemis/tests"))))
 
