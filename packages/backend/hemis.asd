@@ -1,0 +1,83 @@
+;;;; hemis.asd
+;;;; ASDF system definition for Hemis backend
+
+(defsystem "hemis"
+  :description "Hemis - A second brain for your codebase"
+  :author "Hemis Project"
+  :license "TBD"
+  :version "0.1.0"
+  :depends-on (:hunchentoot    ; HTTP server
+               :jonathan        ; Fast JSON library
+               :uiop            ; Utilities (part of ASDF)
+               :alexandria)     ; Common utilities
+  :serial t
+  :components
+  (;; Package definitions
+   (:module "src"
+    :serial t
+    :components
+    (;; Core utilities
+     (:module "core"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "types")
+       (:file "utils")
+       (:file "errors")))
+
+     ;; Configuration
+     (:module "config"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "loader")
+       (:file "paths")
+       (:file "validation")))
+
+     ;; Indexing
+     (:module "index"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "scanner")
+       (:file "symbol-graph")
+       (:file "notes")
+       (:file "project")))
+
+     ;; Tools (for MCP and LLM)
+     (:module "tools"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "registry")
+       (:file "code-tools")
+       (:file "index-tools")))
+
+     ;; JSON-RPC Server
+     (:module "server"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "handlers")
+       (:file "dispatch")
+       (:file "server"))))))
+
+  :in-order-to ((test-op (test-op "hemis/tests"))))
+
+(defsystem "hemis/tests"
+  :description "Tests for Hemis backend"
+  :author "Hemis Project"
+  :license "TBD"
+  :depends-on (:hemis
+               :fiveam)    ; Test framework
+  :components
+  ((:module "tests"
+    :serial t
+    :components
+    ((:file "package")
+     (:file "core-tests")
+     (:file "config-tests")
+     (:file "index-tests")
+     (:file "server-tests"))))
+  :perform (test-op (o c)
+             (symbol-call :fiveam '#:run! :hemis-tests)))
