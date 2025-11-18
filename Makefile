@@ -3,7 +3,8 @@
         start-backend stop-backend clean \
         ci check-sbcl check-node \
         app app-run app-clean develop stop-dev \
-        linux linux-test linux-clean
+        linux linux-test linux-clean \
+        sign notarize distribute
 
 # Default target
 .DEFAULT_GOAL := app
@@ -37,6 +38,20 @@ app-clean: ## Clean macOS app build artifacts
 	@rm -rf dist/Hemis.app
 	@rm -f packages/backend-v2/hemis
 	@echo "$(GREEN)✓ App build cleaned$(NC)"
+
+sign: app ## Code sign the macOS app (requires Developer ID)
+	@echo "$(CYAN)Code signing Hemis.app...$(NC)"
+	@./scripts/sign-macos-app.sh
+
+notarize: sign ## Notarize the macOS app with Apple (requires Apple ID)
+	@echo "$(CYAN)Notarizing Hemis.app...$(NC)"
+	@./scripts/notarize-macos-app.sh
+
+distribute: notarize ## Create distribution-ready zip
+	@echo "$(CYAN)Creating distribution package...$(NC)"
+	@cd dist && zip -r Hemis-v2.0.0-macos.zip Hemis.app
+	@echo "$(GREEN)✓ Distribution package created$(NC)"
+	@echo "File: dist/Hemis-v2.0.0-macos.zip ($(shell du -h dist/Hemis-v2.0.0-macos.zip 2>/dev/null | cut -f1 || echo 'N/A'))"
 
 linux: check-sbcl check-node install-backend ## Build Linux distribution
 	@echo "$(CYAN)Building Hemis for Linux...$(NC)"
