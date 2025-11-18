@@ -274,10 +274,10 @@
     </div>
 
     <script>
-        // WebSocket connection
-        let ws = null;
-        let requestId = 0;
-        let pendingRequests = new Map();
+        // WebSocket connection (exposed on window for testing)
+        window.ws = null;
+        window.requestId = 0;
+        window.pendingRequests = new Map();
 
         // Connect to WebSocket server
         function connect() {
@@ -287,26 +287,26 @@
 
             updateStatus('Connecting...', 'disconnected');
 
-            ws = new WebSocket(wsUrl);
+            window.ws = new WebSocket(wsUrl);
 
-            ws.onopen = () => {
+            window.ws.onopen = () => {
                 updateStatus('Connected', 'connected');
                 console.log('WebSocket connected');
             };
 
-            ws.onclose = () => {
+            window.ws.onclose = () => {
                 updateStatus('Disconnected', 'disconnected');
                 console.log('WebSocket disconnected');
                 // Attempt to reconnect after 3 seconds
                 setTimeout(connect, 3000);
             };
 
-            ws.onerror = (error) => {
+            window.ws.onerror = (error) => {
                 console.error('WebSocket error:', error);
                 updateStatus('Connection Error', 'disconnected');
             };
 
-            ws.onmessage = (event) => {
+            window.ws.onmessage = (event) => {
                 try {
                     const response = JSON.parse(event.data);
                     handleResponse(response);
@@ -325,11 +325,11 @@
 
         // Send JSON-RPC request
         function sendRequest(method, params = {}) {
-            if (!ws || ws.readyState !== WebSocket.OPEN) {
+            if (!window.ws || window.ws.readyState !== WebSocket.OPEN) {
                 return Promise.reject(new Error('Not connected'));
             }
 
-            const id = ++requestId;
+            const id = ++window.requestId;
             const request = {
                 jsonrpc: '2.0',
                 id: id,
@@ -338,13 +338,13 @@
             };
 
             return new Promise((resolve, reject) => {
-                pendingRequests.set(id, { resolve, reject });
-                ws.send(JSON.stringify(request));
+                window.pendingRequests.set(id, { resolve, reject });
+                window.ws.send(JSON.stringify(request));
 
                 // Timeout after 30 seconds
                 setTimeout(() => {
-                    if (pendingRequests.has(id)) {
-                        pendingRequests.delete(id);
+                    if (window.pendingRequests.has(id)) {
+                        window.pendingRequests.delete(id);
                         reject(new Error('Request timeout'));
                     }
                 }, 30000);
@@ -353,10 +353,10 @@
 
         // Handle JSON-RPC response
         function handleResponse(response) {
-            const pending = pendingRequests.get(response.id);
+            const pending = window.pendingRequests.get(response.id);
             if (!pending) return;
 
-            pendingRequests.delete(response.id);
+            window.pendingRequests.delete(response.id);
 
             if (response.error) {
                 pending.reject(response.error);
@@ -495,6 +495,19 @@
                 }
             }
         });
+
+        // Expose functions on window for testing
+        window.connect = connect;
+        window.updateStatus = updateStatus;
+        window.sendRequest = sendRequest;
+        window.handleResponse = handleResponse;
+        window.displayResults = displayResults;
+        window.clearResults = clearResults;
+        window.searchSymbols = searchSymbols;
+        window.getSymbolInfo = getSymbolInfo;
+        window.indexProject = indexProject;
+        window.getHealth = getHealth;
+        window.getMetrics = getMetrics;
     </script>
 </body>
 </html>
