@@ -22,6 +22,10 @@
 ;;; Global Paths
 ;;; ----------------------------------------------------------------------------
 
+(defun hemis-config-dir ()
+  "Get the path to the Hemis configuration directory."
+  (hemis-home-dir))
+
 (defun hemis-config-file ()
   "Get the path to the global Hemis configuration file."
   (merge-pathnames "config.toml" (hemis-home-dir)))

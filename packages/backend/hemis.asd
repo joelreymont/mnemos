@@ -27,7 +27,8 @@
        (:file "logging")
        (:file "monitoring")
        (:file "recovery")
-       (:file "performance")))
+       (:file "performance")
+       (:file "security")))
 
      ;; Configuration
      (:module "config"
@@ -36,7 +37,8 @@
       ((:file "package")
        (:file "loader")
        (:file "paths")
-       (:file "validation")))
+       (:file "validation")
+       (:file "environment")))
 
      ;; Indexing
      (:module "index"

@@ -153,6 +153,25 @@
    #:clear-performance-monitors
    #:initialize-performance
 
+   ;; Security and validation
+   #:valid-string-p
+   #:valid-integer-p
+   #:valid-keyword-p
+   #:valid-list-p
+   #:validate-input
+   #:with-validated-input
+   #:normalize-path
+   #:safe-path-p
+   #:with-safe-path
+   #:make-rate-limiter
+   #:check-rate-limit
+   #:record-request
+   #:with-rate-limit
+   #:*api-rate-limiter*
+   #:*search-rate-limiter*
+   #:*index-rate-limiter*
+   #:initialize-security
+
    ;; Time utilities
    #:timestamp
    #:format-timestamp))
