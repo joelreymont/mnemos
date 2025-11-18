@@ -1,8 +1,8 @@
 # Hemis Development Session Context
 
-**Last Updated:** 2025-11-18 (Session 1 Complete)
+**Last Updated:** 2025-11-18 (Phases 1 & 2 Complete)
 **Session ID:** claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8
-**Current Phase:** Phase 1 - MCP Server (COMPLETE ✓)
+**Current Phase:** Phase 2 - Backend Core (COMPLETE ✓)
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
 
 ---
@@ -139,29 +139,46 @@ hemis/
 - ✅ Integrated Slynk for REPL access
 - ✅ Headless-first development approach
 
+#### Session 2: Backend Core (Phase 2) - COMPLETE ✓
+
+##### Backend Packages Implemented
+- ✅ `packages/backend/hemis.asd` - Complete ASDF system definition
+- ✅ `hemis.core` - Core utilities, types, errors, logging (4 files)
+- ✅ `hemis.config` - Configuration loading, paths, validation (4 files)
+- ✅ `hemis.index` - File scanning, symbol graph, notes, projects (5 files)
+- ✅ `hemis.tools` - Tool registry, code tools, index tools (4 files)
+- ✅ `hemis.server` - JSON-RPC handlers, dispatch, server (4 files)
+- ✅ `test-core.lisp` - Comprehensive core package tests
+
+##### Features Implemented
+- Type system: source-position, source-range, location, symbol-info, reference, note, project, file-info
+- Utilities: string manipulation, file operations, hash tables, ID generation
+- Error handling: Custom error conditions with logging
+- Configuration: Loading, validation, path management
+- File scanning: Language detection, directory traversal, exclusions
+- Symbol graph: Add/find symbols, find usages/definitions, reference tracking
+- Notes system: Attach notes to code locations
+- Project management: Create/load/save/index projects
+- Tool registry: 10+ tools for code analysis and indexing
+- JSON-RPC server: Request handling, method dispatch
+
+##### Code Statistics
+- 23 new files
+- ~1,923 lines of Common Lisp code
+- 6 complete packages (core, config, index, tools, server, tests)
+
 ### What's In Progress
 
-None - Phase 1 is complete!
+None - Phases 1 & 2 are complete!
 
 ### What's Next
 
-#### Phase 2: Backend Core (Next Session)
-1. Create `packages/backend/hemis.asd` system definition
-2. Implement core packages:
-   - `hemis.core` - Utilities and types
-   - `hemis.config` - Configuration loading
-   - `hemis.index` - Indexing stubs
-   - `hemis.server` - JSON-RPC server
-   - `hemis.tools` - Tool implementations
-3. Set up project structure
-4. Basic file indexing
-5. JSON-RPC server
-
-#### Recommended Immediate Actions (Next Session)
-1. Test MCP server with SBCL locally
-2. Connect Claude Code to MCP server
-3. Use MCP tools to help build backend
-4. Start Phase 2 implementation
+#### Phase 3: LLM Integration (Next Session)
+1. Create `packages/llm-runner/` package
+2. Implement LLM client for local models
+3. Add prompt engineering and template system
+4. Integrate Tool calls with LLM
+5. Test with Ollama or llama-server
 
 ---
 
