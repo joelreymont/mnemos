@@ -125,6 +125,34 @@
    #:record-error-stats
    #:initialize-error-handling
 
+   ;; Performance and optimization
+   #:benchmark
+   #:print-benchmark-result
+   #:run-benchmarks
+   #:make-cache
+   #:cache-get
+   #:cache-put
+   #:cache-clear
+   #:cache-stats
+   #:with-cache
+   #:*symbol-cache*
+   #:*file-cache*
+   #:*query-cache*
+   #:make-memory-pool
+   #:pool-acquire
+   #:pool-release
+   #:pool-clear
+   #:pool-stats
+   #:measure-memory
+   #:with-memory-measurement
+   #:format-bytes
+   #:format-duration
+   #:with-performance-monitoring
+   #:get-performance-report
+   #:print-performance-report
+   #:clear-performance-monitors
+   #:initialize-performance
+
    ;; Time utilities
    #:timestamp
    #:format-timestamp))
