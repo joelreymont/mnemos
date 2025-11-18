@@ -66,7 +66,24 @@
       ((:file "package")
        (:file "handlers")
        (:file "dispatch")
-       (:file "server"))))))
+       (:file "server")))
+
+     ;; Parser module
+     (:module "parser"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "languages")
+       (:file "sexp-parser")
+       (:file "tree-sitter")
+       (:file "registry")))
+
+     ;; Git integration
+     (:module "git"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "git"))))))
 
   :in-order-to ((test-op (test-op "hemis/tests"))))
 
