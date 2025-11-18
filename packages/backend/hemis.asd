@@ -99,7 +99,14 @@
       :serial t
       :components
       ((:file "package")
-       (:file "dependency-graph"))))))
+       (:file "dependency-graph")))
+
+     ;; Complexity metrics
+     (:module "complexity"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "complexity-metrics"))))))
 
   :in-order-to ((test-op (test-op "hemis/tests"))))
 
