@@ -1,9 +1,9 @@
 # Hemis Session State - IMMEDIATE RESUME GUIDE
 
-**⚡ Last Updated:** 2025-11-18 23:45 UTC
+**⚡ Last Updated:** 2025-11-18 (Session ongoing)
 **Session ID:** claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
-**Status:** ✅ **PHASES 1 & 2 COMPLETE** - Ready for Phase 3
+**Status:** ✅ **PHASES 1, 2 & 3 COMPLETE** - Ready for Phase 4
 
 ---
 
@@ -72,6 +72,17 @@ cat IMPLEMENTATION-PLAN.md  # 7-phase roadmap
 - ✅ **tests**: Core package tests passing
 - ✅ **Total:** 23 files, ~1,923 lines of Common Lisp
 
+### Phase 3: LLM Integration (Current)
+- ✅ **hemis.llm** (6 files): Client, prompts, tools, supervisor, conversation
+- ✅ **HTTP client**: Dexador-based (placeholder), OpenAI-compatible API
+- ✅ **Prompt templates**: System prompts, code explanation, symbol lookup
+- ✅ **Tool integration**: Schema generation, tool call parsing, execution
+- ✅ **Process supervision**: Start/stop/monitor LLM servers (Ollama/llama-server/MLX)
+- ✅ **Conversation management**: State tracking, history, token budgeting
+- ✅ **Tests**: 21 tests, all passing
+- ✅ **Documentation**: Complete README with usage examples
+- ✅ **Total:** 8 files (6 src + test + README), ~800 lines of Common Lisp
+
 ---
 
 ## 📂 CRITICAL FILES
@@ -96,6 +107,16 @@ cat IMPLEMENTATION-PLAN.md  # 7-phase roadmap
 - `src/tools/` - Tool implementations
 - `src/server/` - JSON-RPC server
 - `test-core.lisp` - Test suite
+
+### LLM Runner (packages/llm-runner/)
+- `llm-runner.asd` - System definition
+- `src/client.lisp` - HTTP client for LLM API
+- `src/prompts.lisp` - Prompt templates and context
+- `src/tools.lisp` - Tool schema generation
+- `src/supervisor.lisp` - Process management
+- `src/conversation.lisp` - Conversation state
+- `test-llm-runner.lisp` - Test suite (21 tests)
+- `README.md` - Usage documentation
 
 ### Documentation (docs/)
 - `specs/Hemis-Book.md` - Complete architecture spec
@@ -128,43 +149,45 @@ sbcl --script test-core.lisp
 
 ---
 
-## 🎯 NEXT ACTIONS (Phase 3)
+## 🎯 NEXT ACTIONS (Phase 4)
 
 ### Immediate Tasks
-1. **Create LLM Runner Package**
+1. **Create Command Router Package**
    ```bash
-   cd packages/llm-runner
-   # Create: llm-runner.asd, src/client.lisp, src/prompts.lisp, etc.
+   cd packages/router
+   # Create: router.asd, src/router.lisp, etc.
    ```
 
-2. **Implement LLM Client**
-   - HTTP client for Ollama/llama-server
-   - Request/response handling
-   - Streaming support
-   - Tool call parsing
+2. **Implement Command Routing**
+   - Parse user commands
+   - Route to appropriate tool/LLM
+   - Orchestrate multi-step workflows
+   - Handle context switching
 
-3. **Add Prompt System**
-   - Template engine
-   - Context assembly
-   - System prompts
-   - Tool schemas
+3. **Add Workflow Engine**
+   - Define common workflows
+   - Chain tool calls
+   - Manage execution state
+   - Error recovery
 
 4. **Test Integration**
-   - Test with Ollama locally
-   - Verify tool calls work
-   - Test streaming
+   - Test end-to-end workflows
+   - Verify tool chaining
+   - Test error handling
 
-### Files to Create
+### Files Created in Phase 3
 ```
 packages/llm-runner/
-├── llm-runner.asd
-├── README.md
+├── llm-runner.asd           ✅
+├── README.md                ✅
+├── test-llm-runner.lisp     ✅
 └── src/
-    ├── package.lisp
-    ├── client.lisp      # HTTP client for LLM
-    ├── prompts.lisp     # Prompt templates
-    ├── tools.lisp       # Tool schema generation
-    └── supervisor.lisp  # Process management
+    ├── package.lisp         ✅
+    ├── client.lisp          ✅
+    ├── prompts.lisp         ✅
+    ├── tools.lisp           ✅
+    ├── supervisor.lisp      ✅
+    └── conversation.lisp    ✅
 ```
 
 ---
@@ -174,10 +197,12 @@ packages/llm-runner/
 ### Design Choices
 1. **Common Lisp over Rust** - Better for REPL-driven, AI-assisted development
 2. **Jonathan for JSON** - Faster than cl-json
-3. **Headless-first** - Can test without GUI
-4. **Renamed types** - `source-position` instead of `position` (CL conflict)
-5. **Monorepo** - All packages in one repo
-6. **Placeholder implementations** - JSON/HTTP placeholders until deps available
+3. **Dexador for HTTP** - Modern, fast HTTP client with streaming support
+4. **Headless-first** - Can test without GUI
+5. **Renamed types** - `source-position` instead of `position` (CL conflict)
+6. **Monorepo** - All packages in one repo
+7. **Placeholder implementations** - JSON/HTTP placeholders until deps available
+8. **Macro-based code reuse** - defschema, defmessage, with-llm-supervisor
 
 ### Architecture
 - **3-process**: UI (Lauri+React) ↔ Backend (Lisp) ↔ LLM (local model)
@@ -190,14 +215,15 @@ packages/llm-runner/
 ## 📊 STATISTICS
 
 ### Code Written
-- **Files:** 46 (23 backend + 23 infrastructure/docs)
-- **Lines:** ~3,000+ lines of Common Lisp
-- **Packages:** 6 complete (mcp, core, config, index, tools, server)
+- **Files:** 54 (31 implementation + 23 infrastructure/docs)
+- **Lines:** ~3,800+ lines of Common Lisp
+- **Packages:** 7 complete (mcp, core, config, index, tools, server, llm)
 - **Tools:** 18+ tools (8 MCP + 10+ backend)
-- **Tests:** 1 test suite (core package)
+- **Tests:** 2 test suites (core: passing, llm: 21/21 passing)
 
-### Commits
+### Commits (Pending)
 ```
+[NEXT] - Phase 3 Complete: LLM Integration with Client, Prompts, and Tools
 289caec - Update SESSION-CONTEXT.md to reflect Phase 2 completion
 e46d684 - Phase 2 Complete: Hemis Backend Core Implementation
 b6a6a75 - Phase 1 Complete: MCP Server & Repository Structure
@@ -270,7 +296,7 @@ When resuming in a new Claude session:
 
 ## 🎯 ONE-LINE SUMMARY
 
-**Status:** Phases 1 & 2 complete (MCP server + full backend core), 23 files, ~1,923 LOC, ready for Phase 3 (LLM integration).
+**Status:** Phases 1, 2 & 3 complete (MCP server + backend core + LLM integration), 54 files, ~3,800 LOC, 21/21 tests passing, ready for Phase 4 (command routing).
 
 ---
 
