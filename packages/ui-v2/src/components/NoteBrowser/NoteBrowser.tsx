@@ -237,16 +237,15 @@ export function NoteBrowser() {
         </div>
       </div>
 
-      {showEditor && (
-        <NoteEditor
-          note={editingNote || undefined}
-          onSave={handleSaveNote}
-          onCancel={() => {
-            setShowEditor(false)
-            setEditingNote(null)
-          }}
-        />
-      )}
+      <NoteEditor
+        open={showEditor}
+        onClose={() => {
+          setShowEditor(false)
+          setEditingNote(null)
+        }}
+        onSave={handleSaveNote}
+        existingNote={editingNote || undefined}
+      />
 
       {selectedNote && !showEditor && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">

@@ -114,7 +114,7 @@ export function NoteCard({
                 Node: {note.ast_node_type}
                 {note.ast_node_range && (
                   <span className="ml-2">
-                    (L{note.ast_node_range.start_line}:{note.ast_node_range.start_column} - L{note.ast_node_range.end_line}:{note.ast_node_range.end_column})
+                    (L{note.ast_node_range.start.line}:{note.ast_node_range.start.column} - L{note.ast_node_range.end.line}:{note.ast_node_range.end.column})
                   </span>
                 )}
               </div>

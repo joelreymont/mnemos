@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Note } from './types/note'
+import { Note, ASTRange } from './types/note'
 import { FileBrowser } from './components/FileBrowser/FileBrowser'
 import { NoteBrowser } from './components/NoteBrowser/NoteBrowser'
 import { MonacoEditor } from './components/CodeViewer/MonacoEditor'
@@ -84,14 +84,10 @@ export { example, MyClass };
     }
   }
 
-  const handleSelectRange = (range: {
-    startLine: number
-    startColumn: number
-    endLine: number
-    endColumn: number
-  }) => {
+  const handleSelectRange = (range: ASTRange) => {
     // When user selects a range in the editor, open the note editor
     // with the file path and range pre-filled
+    console.log('Selected range:', range)
     setEditingNote(null)
     setShowEditor(true)
   }
@@ -173,16 +169,16 @@ export { example, MyClass };
         </div>
       </div>
 
-      {showEditor && (
-        <NoteEditor
-          note={editingNote || undefined}
-          onSave={handleSaveNote}
-          onCancel={() => {
-            setShowEditor(false)
-            setEditingNote(null)
-          }}
-        />
-      )}
+      <NoteEditor
+        open={showEditor}
+        onClose={() => {
+          setShowEditor(false)
+          setEditingNote(null)
+        }}
+        onSave={handleSaveNote}
+        existingNote={editingNote || undefined}
+        initialFilePath={selectedFile || undefined}
+      />
     </div>
   )
 }

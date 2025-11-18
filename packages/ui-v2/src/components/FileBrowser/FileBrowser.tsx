@@ -72,7 +72,7 @@ export function FileBrowser({ onFileSelect, onNoteSelect }: FileBrowserProps) {
             name: part,
             path: fullPath,
             type: isLast ? 'file' : 'directory',
-            children: isLast ? undefined : {},
+            children: isLast ? undefined : ({} as any),
             noteCount: isLast ? noteCount : undefined,
           }
         }
@@ -254,8 +254,8 @@ export function FileBrowser({ onFileSelect, onNoteSelect }: FileBrowserProps) {
                           {note.ast_node_type}
                           {note.ast_node_range && (
                             <span className="ml-1">
-                              (L{note.ast_node_range.start_line}:
-                              {note.ast_node_range.start_column})
+                              (L{note.ast_node_range.start.line}:
+                              {note.ast_node_range.start.column})
                             </span>
                           )}
                         </div>
