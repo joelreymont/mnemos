@@ -1,0 +1,20 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Hemis
+GenericName=Code Second Brain
+Comment=A second brain for your codebase with notes, AST linking, and semantic search
+Exec=hemis
+Icon=hemis
+Terminal=false
+Categories=Development;IDE;
+Keywords=code;notes;ast;semantic;search;development;
+StartupNotify=true
+StartupWMClass=hemis
+
+# Actions
+Actions=OpenBrowser;
+
+[Desktop Action OpenBrowser]
+Name=Open in Browser
+Exec=xdg-open http://localhost:7777

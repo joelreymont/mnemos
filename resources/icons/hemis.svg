@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background circle with gradient -->
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#4F46E5;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#7C3AED;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="brainGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#A78BFA;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#C4B5FD;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <circle cx="256" cy="256" r="240" fill="url(#bgGradient)"/>
+
+  <!-- Brain/neural network representation -->
+  <!-- Central node (representing the "second brain") -->
+  <circle cx="256" cy="256" r="60" fill="url(#brainGradient)" opacity="0.9"/>
+
+  <!-- Connection nodes (representing code connections) -->
+  <circle cx="160" cy="180" r="30" fill="#E0E7FF" opacity="0.8"/>
+  <circle cx="352" cy="180" r="30" fill="#E0E7FF" opacity="0.8"/>
+  <circle cx="160" cy="332" r="30" fill="#E0E7FF" opacity="0.8"/>
+  <circle cx="352" cy="332" r="30" fill="#E0E7FF" opacity="0.8"/>
+
+  <!-- Outer nodes -->
+  <circle cx="120" cy="256" r="20" fill="#DDD6FE" opacity="0.7"/>
+  <circle cx="392" cy="256" r="20" fill="#DDD6FE" opacity="0.7"/>
+  <circle cx="256" cy="120" r="20" fill="#DDD6FE" opacity="0.7"/>
+  <circle cx="256" cy="392" r="20" fill="#DDD6FE" opacity="0.7"/>
+
+  <!-- Connection lines (neural pathways) -->
+  <line x1="256" y1="256" x2="160" y2="180" stroke="#E0E7FF" stroke-width="6" opacity="0.6"/>
+  <line x1="256" y1="256" x2="352" y2="180" stroke="#E0E7FF" stroke-width="6" opacity="0.6"/>
+  <line x1="256" y1="256" x2="160" y2="332" stroke="#E0E7FF" stroke-width="6" opacity="0.6"/>
+  <line x1="256" y1="256" x2="352" y2="332" stroke="#E0E7FF" stroke-width="6" opacity="0.6"/>
+
+  <!-- Outer connections -->
+  <line x1="160" y1="180" x2="120" y2="256" stroke="#DDD6FE" stroke-width="4" opacity="0.4"/>
+  <line x1="352" y1="180" x2="392" y2="256" stroke="#DDD6FE" stroke-width="4" opacity="0.4"/>
+  <line x1="160" y1="180" x2="256" y2="120" stroke="#DDD6FE" stroke-width="4" opacity="0.4"/>
+  <line x1="352" y1="180" x2="256" y2="120" stroke="#DDD6FE" stroke-width="4" opacity="0.4"/>
+  <line x1="160" y1="332" x2="120" y2="256" stroke="#DDD6FE" stroke-width="4" opacity="0.4"/>
+  <line x1="352" y1="332" x2="392" y2="256" stroke="#DDD6FE" stroke-width="4" opacity="0.4"/>
+  <line x1="160" y1="332" x2="256" y2="392" stroke="#DDD6FE" stroke-width="4" opacity="0.4"/>
+  <line x1="352" y1="332" x2="256" y2="392" stroke="#DDD6FE" stroke-width="4" opacity="0.4"/>
+
+  <!-- Code brackets representing "code" aspect -->
+  <g fill="white" opacity="0.9">
+    <path d="M 220 230 L 200 256 L 220 282" stroke="white" stroke-width="8" fill="none"/>
+    <path d="M 292 230 L 312 256 L 292 282" stroke="white" stroke-width="8" fill="none"/>
+  </g>
+
+  <!-- Central highlight -->
+  <circle cx="256" cy="240" r="15" fill="white" opacity="0.4"/>
+</svg>

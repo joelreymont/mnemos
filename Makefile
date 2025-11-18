@@ -2,7 +2,7 @@
         validate-backend frontend dev-frontend \
         start-backend stop-backend clean \
         ci check-sbcl check-node \
-        app app-run app-clean develop stop-dev \
+        app app-run app-clean develop stop-dev watch repl icons \
         linux linux-test linux-clean \
         sign notarize distribute
 
@@ -52,6 +52,10 @@ distribute: notarize ## Create distribution-ready zip
 	@cd dist && zip -r Hemis-v2.0.0-macos.zip Hemis.app
 	@echo "$(GREEN)✓ Distribution package created$(NC)"
 	@echo "File: dist/Hemis-v2.0.0-macos.zip ($(shell du -h dist/Hemis-v2.0.0-macos.zip 2>/dev/null | cut -f1 || echo 'N/A'))"
+
+icons: ## Generate application icons from SVG
+	@echo "$(CYAN)Generating application icons...$(NC)"
+	@./scripts/generate-icons.sh
 
 linux: check-sbcl check-node install-backend ## Build Linux distribution
 	@echo "$(CYAN)Building Hemis for Linux...$(NC)"
@@ -205,6 +209,20 @@ develop: check-sbcl check-node ## Start development with hot reload (backend + f
 stop-dev: stop-backend ## Stop development environment
 	@echo "$(CYAN)Stopping development environment...$(NC)"
 	@echo "$(GREEN)✓ Development environment stopped$(NC)"
+
+watch: check-node ## Watch frontend files and rebuild on changes
+	@echo "$(CYAN)Watching frontend files for changes...$(NC)"
+	@echo "$(YELLOW)Press Ctrl+C to stop$(NC)"
+	@cd packages/ui-v2 && npm run build -- --watch
+
+repl: check-sbcl ## Start REPL connected to running backend
+	@echo "$(CYAN)Starting REPL...$(NC)"
+	@echo "$(YELLOW)Connecting to running backend (if any)$(NC)"
+	@echo "$(YELLOW)Use (hemis-v2.api:start-http-server) to start server$(NC)"
+	@echo ""
+	@sbcl --eval "(ql:quickload :hemis-v2 :silent t)" \
+	      --eval "(in-package :hemis-v2.api)" \
+	      --eval "(format t \"~%Ready. Try: (start-http-server :port 7777)~%~%\")"
 
 ##@ Continuous Integration
 

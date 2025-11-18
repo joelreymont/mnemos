@@ -52,7 +52,16 @@
       ast_node_type TEXT,
       ast_node_range TEXT,
       color TEXT
-    )"))
+    )")
+  ;; Add indices for common query patterns
+  (sqlite:execute-non-query
+   *db*
+   "CREATE INDEX IF NOT EXISTS idx_notes_file_path
+    ON notes(file_path)")
+  (sqlite:execute-non-query
+   *db*
+   "CREATE INDEX IF NOT EXISTS idx_notes_ast_node_id
+    ON notes(ast_node_id)"))
 
 (defun create-note-links-table ()
   "Create the note_links table for two-way linking"
