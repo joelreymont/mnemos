@@ -8,7 +8,9 @@
                #:local-time
                #:alexandria
                #:trivial-types
-               #:cl-ppcre)
+               #:cl-ppcre
+               #:hunchentoot
+               #:cl-who)
   :serial t
   :components ((:module "src"
                 :serial t
@@ -41,7 +43,9 @@
                    (:file "notes-api")
                    (:file "ast-api")
                    (:file "tags-api")
-                   (:file "search-api"))))))
+                   (:file "search-api")
+                   (:file "server")
+                   (:file "http-server"))))))
   :in-order-to ((test-op (test-op "hemis-v2/tests"))))
 
 (defsystem "hemis-v2/tests"
