@@ -25,7 +25,8 @@
        (:file "utils")
        (:file "errors")
        (:file "logging")
-       (:file "monitoring")))
+       (:file "monitoring")
+       (:file "recovery")))
 
      ;; Configuration
      (:module "config"

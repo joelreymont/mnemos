@@ -110,6 +110,21 @@
    #:get-profile-report
    #:print-profile-report
 
+   ;; Error handling and recovery
+   #:transient-error-p
+   #:permanent-error-p
+   #:with-retry
+   #:with-circuit-breaker
+   #:with-timeout
+   #:with-fallback
+   #:try-all
+   #:with-error-handling
+   #:get-circuit-breaker
+   #:get-error-stats
+   #:clear-error-stats
+   #:record-error-stats
+   #:initialize-error-handling
+
    ;; Time utilities
    #:timestamp
    #:format-timestamp))
