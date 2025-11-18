@@ -46,6 +46,10 @@
                   :serial t
                   :components
                   ((:file "manager")))
+                 (:module "monitoring"
+                  :serial t
+                  :components
+                  ((:file "telemetry")))
                  (:module "notes"
                   :serial t
                   :components
@@ -96,3 +100,15 @@
                  (:file "test-search")
                  (:file "test-ast"))))
   :perform (test-op (o c) (symbol-call :hemis-v2/tests :run-all-tests)))
+
+(defsystem "hemis-v2/integration-tests"
+  :description "Integration tests for Hemis v2 API"
+  :depends-on (#:hemis-v2
+               #:fiveam
+               #:drakma
+               #:flexi-streams)
+  :serial t
+  :components ((:module "tests/integration"
+                :components
+                ((:file "api-tests"))))
+  :perform (test-op (o c) (symbol-call :hemis-v2/integration-tests :run-all-integration-tests)))
