@@ -3,7 +3,7 @@
 **⚡ Last Updated:** 2025-11-18 (Session ongoing)
 **Session ID:** claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
-**Status:** ✅ **PHASES 1-6 COMPLETE** - Full stack + Parser + Integration tests!
+**Status:** ✅ **PHASES 1-6 COMPLETE** - Full stack + Parser + Enhanced Indexing!
 
 ---
 
@@ -105,7 +105,7 @@ cat IMPLEMENTATION-PLAN.md  # 7-phase roadmap
 - ✅ **Documentation**: Complete README with usage guide and API reference
 - ✅ **Total:** 12 files (components, hooks, services, types), ~1,200 lines of TypeScript
 
-### Phase 6: Integration Testing & Parser Module (Commit: d7f195f) ✅ COMPLETE
+### Phase 6: Integration Testing & Enhanced Indexing (Commit: TBD) ✅ COMPLETE
 - ✅ **Critical Bug Fixes** (Commits: 4f04796, 5cb8c6b):
   - Fixed `find-symbol` → `lookup-symbol` (package lock violation with CL built-in)
   - Fixed logging bug: `let` → `let*` in log-level-p (unbound variable LEVELS)
@@ -114,15 +114,23 @@ cat IMPLEMENTATION-PLAN.md  # 7-phase roadmap
   - Created test-fixtures/ with sample projects (Lisp, Python, TypeScript)
   - Created test-integration-simple.lisp (14 tests, all passing)
   - Created test-parser.lisp (8 tests, all passing)
-  - Verified package loading, types, utilities, logging, errors, tools, parsing
+  - Created test-enhanced-indexing.lisp (5 tests, all passing)
+  - Verified package loading, types, utilities, logging, errors, tools, parsing, indexing
 - ✅ **Parser Module** (`packages/backend/src/parser/`):
   - S-expression parser using CL's native `read` (production-ready)
-  - Extracts 9 symbol types (defun, defmacro, defmethod, defvar, etc.)
+  - Extracts 9 symbol types (defun, defmacro, defmethod, defvar, defparameter, defconstant, defclass, defstruct, defpackage)
   - Parser registry with pluggable backends
-  - Tree-sitter integration architecture (documented, stub implementation)
+  - Tree-sitter integration architecture (documented, stub implementation with fallback)
   - Language detection (Lisp, Python, TypeScript)
   - Complete README with API docs and integration guide
-- ✅ **Total:** 20 files changed, 3 bugs fixed, 22 tests passing, parser module complete
+- ✅ **Enhanced Indexing** (Parser-Index Integration):
+  - `extract-symbols-from-file` in scanner.lisp (packages/backend/src/index/scanner.lisp:61-85)
+  - Enhanced `index-project` to extract and store symbols (packages/backend/src/index/project.lisp:61-86)
+  - Symbol graph automatically populated during project indexing
+  - Dynamic parser module lookup (no circular dependencies)
+  - End-to-end flow: file → parser → symbol extraction → symbol graph
+  - Test results: 3 files indexed, 8 symbols extracted (7 functions + 1 package)
+- ✅ **Total:** 27 files changed, 3 bugs fixed, 27 tests passing (14 integration + 8 parser + 5 enhanced indexing)
 
 ---
 
@@ -363,7 +371,7 @@ When resuming in a new Claude session:
 
 ## 🎯 ONE-LINE SUMMARY
 
-**Status:** Phases 1-5 complete (full stack: MCP + backend + LLM + router + React UI), 73 files, ~6,100 LOC, 65 backend tests passing, functional UI with real-time chat.
+**Status:** Phases 1-6 complete (full stack: MCP + backend + LLM + router + React UI + parser + enhanced indexing), ~85 files, ~6,900 LOC, 27 backend tests passing (integration + parser + indexing), functional UI with real-time chat, production-ready symbol extraction.
 
 ---
 

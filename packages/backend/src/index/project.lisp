@@ -59,18 +59,30 @@
 ;;; ----------------------------------------------------------------------------
 
 (defun index-project (project)
-  "Index all files in a project."
+  "Index all files in a project and extract symbols."
   (let* ((root-path (slot-value project 'hemis.core::root-path))
-         (files (scan-directory root-path)))
+         (files (scan-directory root-path))
+         (symbol-count 0))
     (log-info "Indexing ~A files in project ~A"
               (length files)
               (slot-value project 'hemis.core::name))
+
+    ;; Index files and extract symbols
     (dolist (file files)
       (let ((file-info (scan-file file)))
         (when file-info
-          (push file-info (slot-value project 'hemis.core::indexed-files)))))
+          (push file-info (slot-value project 'hemis.core::indexed-files))
+
+          ;; Extract symbols from file
+          (let ((symbols (extract-symbols-from-file file)))
+            (when symbols
+              (dolist (symbol symbols)
+                (add-symbol symbol)
+                (incf symbol-count)))))))
+
     (setf (slot-value project 'hemis.core::last-indexed) (hemis.core:timestamp))
-    (log-info "Indexing complete")
+    (log-info "Indexing complete: ~A files, ~A symbols extracted"
+              (length files) symbol-count)
     project))
 
 (defun reindex-project (project)

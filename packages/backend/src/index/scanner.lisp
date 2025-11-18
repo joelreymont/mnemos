@@ -55,6 +55,36 @@
       file-info)))
 
 ;;; ----------------------------------------------------------------------------
+;;; Symbol Extraction
+;;; ----------------------------------------------------------------------------
+
+(defun extract-symbols-from-file (path)
+  "Extract symbols from a file using the appropriate parser.
+   Returns a list of symbol-info structures."
+  (handler-case
+      (let* ((extension (pathname-type path))
+             (language (cond
+                        ((member extension '("lisp" "cl" "asd") :test #'string-equal) :lisp)
+                        ((member extension '("py") :test #'string-equal) :python)
+                        ((member extension '("ts" "tsx") :test #'string-equal) :typescript)
+                        (t :unknown))))
+        (if (eq language :lisp)
+            ;; Use parser module if available
+            (if (find-package :hemis.parser)
+                (funcall (find-symbol "EXTRACT-LISP-SYMBOLS" :hemis.parser) path)
+                ;; Fallback: return empty list if parser not loaded
+                (progn
+                  (log-warn "Parser module not loaded, skipping symbol extraction for: ~A" path)
+                  nil))
+            ;; Non-Lisp files: placeholder
+            (progn
+              (log-info "Symbol extraction not yet implemented for language: ~A" language)
+              nil)))
+    (error (e)
+      (log-error "Failed to extract symbols from ~A: ~A" path e)
+      nil)))
+
+;;; ----------------------------------------------------------------------------
 ;;; Incremental Scanning
 ;;; ----------------------------------------------------------------------------
 

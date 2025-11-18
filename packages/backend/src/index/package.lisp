@@ -33,6 +33,7 @@
    #:scan-directory
    #:scan-file
    #:should-index-file-p
+   #:extract-symbols-from-file
 
    ;; Symbol graph
    #:add-symbol
