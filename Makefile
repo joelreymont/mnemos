@@ -2,7 +2,7 @@
         validate-backend frontend dev-frontend \
         start-backend stop-backend clean \
         ci check-sbcl check-node \
-        app app-run app-clean develop stop-dev watch repl icons \
+        app app-run app-clean develop stop-dev watch repl icons dmg \
         linux linux-test linux-clean \
         sign notarize distribute
 
@@ -56,6 +56,10 @@ distribute: notarize ## Create distribution-ready zip
 icons: ## Generate application icons from SVG
 	@echo "$(CYAN)Generating application icons...$(NC)"
 	@./scripts/generate-icons.sh
+
+dmg: app ## Create DMG installer for macOS
+	@echo "$(CYAN)Creating DMG installer...$(NC)"
+	@./scripts/create-dmg.sh
 
 linux: check-sbcl check-node install-backend ## Build Linux distribution
 	@echo "$(CYAN)Building Hemis for Linux...$(NC)"
