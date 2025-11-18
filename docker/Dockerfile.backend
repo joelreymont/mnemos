@@ -1,0 +1,75 @@
+# Multi-stage Dockerfile for Hemis Backend
+# Optimized for production with minimal image size
+
+# ============================================================================
+# Stage 1: Builder - Install dependencies and compile
+# ============================================================================
+FROM daewok/sbcl:2.3.11 AS builder
+
+WORKDIR /build
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    git \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Quicklisp
+RUN curl -O https://beta.quicklisp.org/quicklisp.lisp && \
+    sbcl --non-interactive \
+    --load quicklisp.lisp \
+    --eval '(quicklisp-quickstart:install :path "/root/quicklisp/")' \
+    --eval '(ql:add-to-init-file)'
+
+# Copy only the system definition first (for better caching)
+COPY packages/backend/hemis.asd /build/packages/backend/
+COPY packages/backend/src /build/packages/backend/src
+
+# Load and cache dependencies
+RUN sbcl --non-interactive \
+    --eval '(ql:quickload :hemis)' \
+    --eval '(quit)'
+
+# Compile the application
+RUN sbcl --non-interactive \
+    --eval '(ql:quickload :hemis)' \
+    --eval '(asdf:make :hemis)' \
+    --eval '(quit)'
+
+# ============================================================================
+# Stage 2: Runtime - Minimal runtime environment
+# ============================================================================
+FROM debian:bookworm-slim
+
+WORKDIR /app
+
+# Install only runtime dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    sbcl \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy Quicklisp and compiled application from builder
+COPY --from=builder /root/quicklisp /root/quicklisp
+COPY --from=builder /root/.sbclrc /root/.sbclrc
+COPY --from=builder /build/packages/backend /app/packages/backend
+
+# Copy scripts
+COPY scripts /app/scripts
+
+# Create non-root user
+RUN useradd -m -u 1000 hemis && \
+    chown -R hemis:hemis /app /root/quicklisp
+
+USER hemis
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD sbcl --non-interactive --eval '(ql:quickload :hemis)' --eval '(hemis.server:health-check)' --eval '(quit)' || exit 1
+
+# Expose ports
+EXPOSE 4005 4008
+
+# Default command
+CMD ["sbcl", "--eval", "(ql:quickload :hemis)", "--eval", "(hemis.server:start-server)"]

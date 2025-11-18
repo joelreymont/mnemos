@@ -116,7 +116,21 @@
       :serial t
       :components
       ((:file "package")
-       (:file "quality-reports"))))))
+       (:file "quality-reports")))
+
+     ;; Workspace management
+     (:module "workspace"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "workspace")))
+
+     ;; Plugin system
+     (:module "plugins"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "plugin-system"))))))
 
   :in-order-to ((test-op (test-op "hemis/tests"))))
 

@@ -1,29 +1,15 @@
-# Version control
+# Git
 .git
 .gitignore
+.gitattributes
 
 # Documentation
 *.md
 docs/
 
-# Build artifacts
-*.fasl
-*.o
-*.so
-*.dylib
-
-# Node modules (UI)
-packages/ui/node_modules/
-packages/ui/dist/
-packages/ui/build/
-
-# Logs
-*.log
-logs/
-
-# Cache
-*.cache
-.hemis/
+# CI/CD
+.github/
+.gitlab-ci.yml
 
 # IDE
 .vscode/
@@ -36,15 +22,41 @@ logs/
 .DS_Store
 Thumbs.db
 
+# Backend specific
+packages/backend/*.fasl
+packages/backend/**/*.fasl
+packages/backend/quicklisp/
+packages/backend/.cache/
+
+# Frontend specific
+packages/ui/node_modules/
+packages/ui/dist/
+packages/ui/build/
+packages/ui/.cache/
+packages/ui/coverage/
+
+# Test files
+packages/backend/test-*.lisp
+packages/backend/demo-*.lisp
+packages/ui/**/*.test.ts
+packages/ui/**/*.test.tsx
+packages/ui/**/*.spec.ts
+
+# Logs
+*.log
+logs/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
 # Temporary files
 tmp/
 temp/
 *.tmp
 
-# Test files (optional - remove if you want tests in image)
-test-*.lisp
-tests/
-
-# Scripts that don't need to be in the image
-scripts/dev.sh
-scripts/test.sh
+# Reports
+reports/
+*.dot
+*-report.txt
