@@ -49,6 +49,7 @@
                   :components
                   ((:file "package")
                    (:file "parser")
+                   (:file "tree-sitter")
                    (:file "tracking")
                    (:file "attachment")))
                  (:module "tags"
