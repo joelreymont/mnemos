@@ -1,0 +1,48 @@
+name: Pull Request
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  validate:
+    name: Validate PR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check PR Title
+        run: |
+          TITLE="${{ github.event.pull_request.title }}"
+          if ! echo "$TITLE" | grep -qE "^(feat|fix|docs|style|refactor|test|chore|perf|ci|build|revert)(\(.+\))?: .+"; then
+            echo "PR title must follow conventional commits format"
+            echo "Expected: <type>: <subject>"
+            echo "Got: $TITLE"
+            exit 1
+          fi
+
+      - name: Check PR Description
+        run: |
+          BODY="${{ github.event.pull_request.body }}"
+          if [ -z "$BODY" ] || [ "$BODY" = "null" ]; then
+            echo "PR must have a description"
+            exit 1
+          fi
+
+  size-check:
+    name: PR Size Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check PR Size
+        run: |
+          CHANGED_LINES=$(git diff --shortstat origin/${{ github.base_ref }}...HEAD | awk '{print $$4+$$6}')
+          echo "Changed lines: $CHANGED_LINES"
+          
+          if [ "$CHANGED_LINES" -gt 1000 ]; then
+            echo "Warning: This PR is large ($CHANGED_LINES lines changed)"
+            echo "Consider splitting into smaller PRs"
+          fi

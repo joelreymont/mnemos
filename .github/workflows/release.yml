@@ -1,0 +1,124 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+env:
+  SBCL_VERSION: '2.3.11'
+  NODE_VERSION: '18'
+
+jobs:
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      upload_url: ${{ steps.create_release.outputs.upload_url }}
+      version: ${{ steps.get_version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get Version
+        id: get_version
+        run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Extract Changelog
+        id: changelog
+        run: |
+          VERSION="${{ steps.get_version.outputs.version }}"
+          echo "Extracting changelog for version $version"
+          NOTES=$(awk "/## \[$version\]/,/## \[/" CHANGELOG.md | sed '1d;$d' || echo "See CHANGELOG.md for details")
+          echo "notes<<EOF" >> $GITHUB_OUTPUT
+          echo "$NOTES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Create Release
+        id: create_release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref }}
+          release_name: Release v${{ steps.get_version.outputs.version }}
+          body: ${{ steps.changelog.outputs.notes }}
+          draft: false
+          prerelease: false
+
+  build-backend-linux:
+    name: Build Backend (Linux)
+    runs-on: ubuntu-latest
+    needs: create-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SBCL
+        run: |
+          wget http://prdownloads.sourceforge.net/sbcl/sbcl-2.3.11-x86-64-linux-binary.tar.bz2
+          tar -xjf sbcl-2.3.11-x86-64-linux-binary.tar.bz2
+          cd sbcl-2.3.11-x86-64-linux
+          sudo sh install.sh
+
+      - name: Install Quicklisp
+        run: |
+          wget https://beta.quicklisp.org/quicklisp.lisp
+          sbcl --non-interactive --load quicklisp.lisp --eval '(quicklisp-quickstart:install)' --eval '(ql-util:without-prompting (ql:add-to-init-file))'
+
+      - name: Build Backend
+        run: |
+          cd packages/backend-v2
+          sbcl --noinform --non-interactive --eval "(require :asdf)" --eval "(asdf:load-system :hemis-v2)" --eval "(sb-ext:save-lisp-and-die \"hemis-backend-linux\" :toplevel (quote hemis-v2.api:start-server) :executable t :compression 9)"
+
+      - name: Create Archive
+        run: |
+          cd packages/backend-v2
+          tar -czf hemis-backend-linux-${{ needs.create-release.outputs.version }}.tar.gz hemis-backend-linux
+
+      - name: Upload Release Asset
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ needs.create-release.outputs.upload_url }}
+          asset_path: packages/backend-v2/hemis-backend-linux-${{ needs.create-release.outputs.version }}.tar.gz
+          asset_name: hemis-backend-linux-${{ needs.create-release.outputs.version }}.tar.gz
+          asset_content_type: application/gzip
+
+  build-frontend:
+    name: Build Frontend
+    runs-on: ubuntu-latest
+    needs: create-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: packages/ui-v2/package-lock.json
+
+      - name: Install Dependencies
+        working-directory: packages/ui-v2
+        run: npm ci
+
+      - name: Build Frontend
+        working-directory: packages/ui-v2
+        run: npm run build
+
+      - name: Create Archive
+        run: |
+          cd packages/ui-v2
+          tar -czf hemis-frontend-${{ needs.create-release.outputs.version }}.tar.gz dist
+
+      - name: Upload Release Asset
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ needs.create-release.outputs.upload_url }}
+          asset_path: packages/ui-v2/hemis-frontend-${{ needs.create-release.outputs.version }}.tar.gz
+          asset_name: hemis-frontend-${{ needs.create-release.outputs.version }}.tar.gz
+          asset_content_type: application/gzip

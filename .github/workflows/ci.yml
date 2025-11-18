@@ -1,149 +1,174 @@
-name: Hemis CI
+name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, master, develop ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main, master, develop ]
+
+env:
+  SBCL_VERSION: '2.3.11'
+  NODE_VERSION: '18'
 
 jobs:
-  backend-tests:
-    name: Backend Tests
+  lint-backend:
+    name: Lint Backend (Common Lisp)
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-    - name: Setup SBCL
-      uses: 40ants/setup-lisp@v2
-      with:
-        implementation: sbcl-bin
+      - name: Install SBCL
+        run: |
+          wget http://prdownloads.sourceforge.net/sbcl/sbcl-2.3.11-x86-64-linux-binary.tar.bz2
+          tar -xjf sbcl-2.3.11-x86-64-linux-binary.tar.bz2
+          cd sbcl-2.3.11-x86-64-linux
+          sudo sh install.sh
+          sbcl --version
 
-    - name: Install Quicklisp
-      run: |
-        curl -O https://beta.quicklisp.org/quicklisp.lisp
-        sbcl --non-interactive --load quicklisp.lisp \
-          --eval '(quicklisp-quickstart:install :path "~/quicklisp/")' \
-          --eval '(ql:add-to-init-file)'
+      - name: Install Quicklisp
+        run: |
+          wget https://beta.quicklisp.org/quicklisp.lisp
+          sbcl --non-interactive --load quicklisp.lisp --eval '(quicklisp-quickstart:install)' --eval '(ql-util:without-prompting (ql:add-to-init-file))'
 
-    - name: Install dependencies
-      run: |
-        cd packages/backend
-        sbcl --non-interactive \
-          --eval '(ql:quickload :hemis)' \
-          --eval '(quit)'
+      - name: Compile Backend
+        run: |
+          cd packages/backend-v2
+          sbcl --noinform --non-interactive --eval "(require :asdf)" --eval "(handler-case (asdf:load-system :hemis-v2) (error (e) (format t \"~A\" e) (sb-ext:exit :code 1)))"
 
-    - name: Run backend tests
-      run: |
-        cd packages/backend
-        sbcl --non-interactive \
-          --eval '(ql:quickload :hemis/tests)' \
-          --eval '(asdf:test-system :hemis)' \
-          --eval '(quit)'
-
-    - name: Run smoke tests
-      run: |
-        chmod +x scripts/smoke-test.sh
-        ./scripts/smoke-test.sh
-
-  frontend-tests:
-    name: Frontend Tests
+  lint-frontend:
+    name: Lint Frontend (TypeScript)
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v3
-      with:
-        node-version: '18'
-        cache: 'npm'
-        cache-dependency-path: packages/ui/package-lock.json
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: packages/ui-v2/package-lock.json
 
-    - name: Install dependencies
-      run: |
-        cd packages/ui
-        npm ci
+      - name: Install Dependencies
+        working-directory: packages/ui-v2
+        run: npm ci
 
-    - name: Run linter
-      run: |
-        cd packages/ui
-        npm run lint
+      - name: Lint
+        working-directory: packages/ui-v2
+        run: npm run lint
 
-    - name: Run type check
-      run: |
-        cd packages/ui
-        npm run type-check
+      - name: Type Check
+        working-directory: packages/ui-v2
+        run: npm run type-check
 
-    - name: Run unit tests
-      run: |
-        cd packages/ui
-        npm test -- --coverage
+      - name: Format Check
+        working-directory: packages/ui-v2
+        run: npm run format:check
 
-    - name: Upload coverage
-      uses: codecov/codecov-action@v3
-      with:
-        files: ./packages/ui/coverage/lcov.info
-        flags: frontend
-
-  code-quality:
-    name: Code Quality Analysis
+  test-backend:
+    name: Test Backend
     runs-on: ubuntu-latest
-    needs: [backend-tests, frontend-tests]
-
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-    - name: Setup SBCL
-      uses: 40ants/setup-lisp@v2
-      with:
-        implementation: sbcl-bin
+      - name: Install SBCL
+        run: |
+          wget http://prdownloads.sourceforge.net/sbcl/sbcl-2.3.11-x86-64-linux-binary.tar.bz2
+          tar -xjf sbcl-2.3.11-x86-64-linux-binary.tar.bz2
+          cd sbcl-2.3.11-x86-64-linux
+          sudo sh install.sh
 
-    - name: Install Quicklisp
-      run: |
-        curl -O https://beta.quicklisp.org/quicklisp.lisp
-        sbcl --non-interactive --load quicklisp.lisp \
-          --eval '(quicklisp-quickstart:install :path "~/quicklisp/")' \
-          --eval '(ql:add-to-init-file)'
+      - name: Install Quicklisp
+        run: |
+          wget https://beta.quicklisp.org/quicklisp.lisp
+          sbcl --non-interactive --load quicklisp.lisp --eval '(quicklisp-quickstart:install)' --eval '(ql-util:without-prompting (ql:add-to-init-file))'
 
-    - name: Generate quality report
-      run: |
-        sbcl --script packages/backend/demo-quality.lisp > quality-report.txt
+      - name: Run Unit Tests
+        run: |
+          cd packages/backend-v2
+          sbcl --noinform --non-interactive --eval "(require :asdf)" --eval "(handler-case (asdf:test-system :hemis-v2) (error (e) (format t \"~A\" e) (sb-ext:exit :code 1)))"
 
-    - name: Upload quality report
-      uses: actions/upload-artifact@v3
-      with:
-        name: quality-report
-        path: quality-report.txt
+      - name: Run Integration Tests
+        run: |
+          cd packages/backend-v2
+          sbcl --noinform --non-interactive --eval "(require :asdf)" --eval "(handler-case (asdf:test-system :hemis-v2/integration-tests) (error (e) (format t \"~A\" e) (sb-ext:exit :code 1)))"
 
-  integration-tests:
-    name: Integration Tests
+  test-frontend:
+    name: Test Frontend
     runs-on: ubuntu-latest
-    needs: [backend-tests, frontend-tests]
-
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     steps:
-    - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
-    - name: Run system verification
-      run: |
-        chmod +x scripts/verify-system.sh
-        ./scripts/verify-system.sh --quick
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: packages/ui-v2/package-lock.json
 
-    - name: Build Docker image
-      run: |
-        docker build -t hemis:test -f docker/Dockerfile .
+      - name: Install Dependencies
+        working-directory: packages/ui-v2
+        run: npm ci
 
-    - name: Run integration tests in Docker
-      run: |
-        docker run --rm hemis:test /app/scripts/smoke-test.sh
+      - name: Run Tests
+        working-directory: packages/ui-v2
+        run: npm test
+
+  build-backend:
+    name: Build Backend
+    runs-on: ubuntu-latest
+    needs: [lint-backend, test-backend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SBCL
+        run: |
+          wget http://prdownloads.sourceforge.net/sbcl/sbcl-2.3.11-x86-64-linux-binary.tar.bz2
+          tar -xjf sbcl-2.3.11-x86-64-linux-binary.tar.bz2
+          cd sbcl-2.3.11-x86-64-linux
+          sudo sh install.sh
+
+      - name: Install Quicklisp
+        run: |
+          wget https://beta.quicklisp.org/quicklisp.lisp
+          sbcl --non-interactive --load quicklisp.lisp --eval '(quicklisp-quickstart:install)' --eval '(ql-util:without-prompting (ql:add-to-init-file))'
+
+      - name: Build Backend Binary
+        run: |
+          cd packages/backend-v2
+          sbcl --noinform --non-interactive --eval "(require :asdf)" --eval "(asdf:load-system :hemis-v2)" --eval "(sb-ext:save-lisp-and-die \"hemis-backend\" :toplevel (quote hemis-v2.api:start-server) :executable t :compression 9)"
+
+      - name: Upload Backend Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hemis-backend
+          path: packages/backend-v2/hemis-backend
+          retention-days: 7
+
+  build-frontend:
+    name: Build Frontend
+    runs-on: ubuntu-latest
+    needs: [lint-frontend, test-frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+          cache-dependency-path: packages/ui-v2/package-lock.json
+
+      - name: Install Dependencies
+        working-directory: packages/ui-v2
+        run: npm ci
+
+      - name: Build Frontend
+        working-directory: packages/ui-v2
+        run: npm run build
+
+      - name: Upload Frontend Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hemis-frontend
+          path: packages/ui-v2/dist
+          retention-days: 7
