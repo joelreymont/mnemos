@@ -60,4 +60,28 @@
    #:extract-ts-variables
    #:extract-ts-imports
    #:register-typescript-parser
-   #:register-javascript-parser))
+   #:register-javascript-parser
+
+   ;; Go parser
+   #:parse-go-file
+   #:extract-go-functions
+   #:extract-go-types
+   #:extract-go-variables
+   #:extract-go-imports
+   #:register-go-parser
+
+   ;; Rust parser
+   #:parse-rust-file
+   #:extract-rust-functions
+   #:extract-rust-types
+   #:extract-rust-variables
+   #:extract-rust-imports
+   #:register-rust-parser
+
+   ;; Java parser
+   #:parse-java-file
+   #:extract-java-classes
+   #:extract-java-methods
+   #:extract-java-fields
+   #:extract-java-imports
+   #:register-java-parser))

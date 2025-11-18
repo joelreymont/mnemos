@@ -77,6 +77,9 @@
        (:file "sexp-parser")
        (:file "python-parser")
        (:file "typescript-parser")
+       (:file "go-parser")
+       (:file "rust-parser")
+       (:file "java-parser")
        (:file "tree-sitter")
        (:file "registry")))
 
