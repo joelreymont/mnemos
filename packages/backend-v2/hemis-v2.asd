@@ -1,0 +1,62 @@
+(defsystem "hemis-v2"
+  :description "Hemis v2: Second brain for code with notes linked to AST elements"
+  :version "0.1.0"
+  :author "Joel Reymont <18791+joelreymont@users.noreply.github.com>"
+  :license "TBD"
+  :depends-on (#:cl-sqlite
+               #:jonathan
+               #:local-time
+               #:alexandria
+               #:trivial-types
+               #:cl-ppcre)
+  :serial t
+  :components ((:module "src"
+                :serial t
+                :components
+                ((:module "notes"
+                  :serial t
+                  :components
+                  ((:file "package")
+                   (:file "database")
+                   (:file "storage")
+                   (:file "linking")
+                   (:file "search")))
+                 (:module "ast"
+                  :serial t
+                  :components
+                  ((:file "package")
+                   (:file "parser")
+                   (:file "tracking")
+                   (:file "attachment")))
+                 (:module "tags"
+                  :serial t
+                  :components
+                  ((:file "package")
+                   (:file "hierarchy")
+                   (:file "queries")))
+                 (:module "api"
+                  :serial t
+                  :components
+                  ((:file "package")
+                   (:file "notes-api")
+                   (:file "ast-api")
+                   (:file "tags-api")
+                   (:file "search-api"))))))
+  :in-order-to ((test-op (test-op "hemis-v2/tests"))))
+
+(defsystem "hemis-v2/tests"
+  :description "Test suite for Hemis v2"
+  :depends-on (#:hemis-v2
+               #:fiveam)
+  :serial t
+  :components ((:module "tests"
+                :serial t
+                :components
+                ((:file "package")
+                 (:file "test-database")
+                 (:file "test-notes")
+                 (:file "test-linking")
+                 (:file "test-tags")
+                 (:file "test-search")
+                 (:file "test-ast"))))
+  :perform (test-op (o c) (symbol-call :hemis-v2/tests :run-all-tests)))
