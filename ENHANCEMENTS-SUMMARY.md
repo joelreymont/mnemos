@@ -452,19 +452,219 @@ Output:
 
 ---
 
+### Phase 11: Project Statistics & Analytics
+
+**Goal**: Provide comprehensive codebase metrics and insights
+
+#### Project Statistics Module (`packages/backend/src/stats/`)
+**Commit**: 9f96efd
+**Lines**: ~830 (package + implementation + tests + demo)
+
+**Features**:
+- Multi-language file detection and counting
+- Comprehensive line analysis (code, comments, blank)
+- Symbol counting across languages
+- Language distribution breakdown
+- Complexity metrics calculation
+- Git integration for historical metrics
+- Automatic directory exclusion
+- Beautiful formatted reports
+
+**Supported Languages** (17+):
+- **Systems**: Lisp, C, C++, Go, Rust
+- **Web**: TypeScript, JavaScript, HTML, CSS, PHP
+- **Scripting**: Python, Ruby, Shell
+- **Data**: JSON, YAML, XML, SQL
+- **Documentation**: Markdown
+
+**Core Components**:
+
+1. **Language Detection** (`get-language-from-extension`)
+   - Extension-based language identification
+   - 17+ language support
+   - Source file validation
+
+2. **Line Analysis**:
+   - `count-lines` - Total line count
+   - `count-code-lines` - Executable code only
+   - `count-comment-lines` - Comments
+   - `count-blank-lines` - Empty lines
+   - Language-aware comment detection
+
+3. **Symbol Counting**:
+   - Lisp: defun, defclass, defmacro, defgeneric
+   - Python: def, class
+   - TypeScript/JavaScript: function, class, interface, type, arrow functions
+
+4. **Complexity Metrics**:
+   - Average file size
+   - Average symbols per file
+   - Largest files identification
+   - File distribution analysis
+
+5. **Git Integration**:
+   - Total commit count
+   - Contributor analysis
+   - Current branch info
+   - Hotspot identification
+
+6. **Directory Filtering**:
+   - Excludes: node_modules, .git, dist, build, target
+   - Excludes: __pycache__, .cache, coverage, .venv
+   - Excludes: vendor, pkg, bin, obj, .idea, .vscode
+
+**Data Structures**:
+
+```lisp
+;; Per-file statistics
+(defstruct file-stats
+  path language lines code-lines
+  comment-lines blank-lines symbols)
+
+;; Per-language aggregate
+(defstruct language-stats
+  name files lines code-lines
+  comment-lines blank-lines symbols)
+
+;; Project-wide statistics
+(defstruct project-stats
+  root-path file-counts line-counts
+  symbol-counts language-breakdown
+  complexity-metrics git-metrics
+  total-files total-lines total-symbols)
+```
+
+**Example Usage**:
+
+```lisp
+;; Analyze entire project
+(let ((stats (hemis.stats:analyze-project ".")))
+  (hemis.stats:format-stats-report stats))
+
+;; Get specific metrics
+(let ((stats (hemis.stats:analyze-project ".")))
+  (format t "Files: ~D~%" (stats-total-files stats))
+  (format t "Lines: ~D~%" (stats-total-lines stats))
+  (format t "Symbols: ~D~%" (stats-total-symbols stats)))
+
+;; Generate report to file
+(hemis.stats:generate-project-report "." "report.txt")
+
+;; Language breakdown
+(let* ((stats (hemis.stats:analyze-project "."))
+       (breakdown (stats-language-breakdown stats)))
+  (dolist (lang breakdown)
+    (format t "~A: ~D files, ~D lines~%"
+            (language-stats-name lang)
+            (language-stats-files lang)
+            (language-stats-lines lang))))
+```
+
+**Sample Output**:
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Project Statistics
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Root: /home/user/hemis/packages/backend
+
+Overall:
+  Total Files:     125
+  Total Lines:   15,400
+  Total Symbols:  1,250
+
+Language Breakdown:
+  Language             Files      Lines    Symbols
+  --------             -----      -----    -------
+  LISP                   98      12,500      1,100
+  TYPESCRIPT             15       2,200        120
+  PYTHON                  8         500         25
+  JSON                    4         200          5
+
+Complexity Metrics:
+  Avg File Size:      123.20 lines
+  Avg Symbols/File:    10.00
+
+  Largest Files:
+     1,200 lines: packages/backend/src/parser/typescript-parser.lisp
+       850 lines: packages/backend/src/index/symbol-graph.lisp
+       650 lines: packages/backend/src/git/git.lisp
+
+Git Metrics:
+  Branch:        claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8
+  Commits:       145
+  Contributors:  2
+
+  Hotspots (most changed):
+      42 changes: packages/backend/src/core/utils.lisp
+      38 changes: packages/backend/hemis.asd
+      25 changes: packages/backend/src/index/scanner.lisp
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+```
+
+**Implementation Details**:
+
+- **Efficient traversal**: Recursive directory walking with exclusions
+- **Error handling**: Graceful degradation for unreadable files
+- **Logging**: Info and warning messages for troubleshooting
+- **Extensible**: Easy to add new languages
+- **Integrated**: Uses existing Git module for version control metrics
+
+**Test Coverage**:
+
+`test-stats.lisp` includes ~20 tests covering:
+- Language detection
+- Line counting and classification
+- Comment detection across languages
+- Symbol counting
+- Data structure creation
+- Aggregation logic
+- Report formatting
+
+**Demo Script**:
+
+`demo-stats.lisp` provides a quick demonstration:
+```bash
+sbcl --script packages/backend/demo-stats.lisp
+```
+
+**Future Enhancements**:
+- Cyclomatic complexity per function
+- Cognitive complexity metrics
+- Dependency graph visualization
+- Code duplication detection
+- Test coverage integration
+- Temporal analysis (code age, churn rate)
+- Language-specific metrics (e.g., Python PEP8 compliance)
+- Export to JSON/CSV for external analysis
+- Integration with CI/CD for quality gates
+
+**Benefits**:
+- Instant codebase insights
+- Language distribution visibility
+- Identify large/complex files
+- Track project growth over time
+- Git hotspot analysis for refactoring priorities
+- Foundation for code quality metrics
+- Better understanding of project composition
+
+---
+
 ## Statistics
 
 ### Code Metrics
 ```
-New Files:         8
-Lines Added:       ~2,040
+New Files:         12
+Lines Added:       ~2,870
   - Scripts:       ~1,120
   - Git Module:    ~650
   - Python Parser: ~250
   - TS/JS Parser:  ~320
-  - Tests:         ~140
+  - Stats Module:  ~830
+  - Tests:         ~380
 
-New Tests:         18 (Git integration)
+New Tests:         38+ (18 Git, 20+ Stats)
 New Scripts:       3 (verify, smoke-test, setup-dev)
 ```
 
@@ -473,7 +673,8 @@ New Scripts:       3 (verify, smoke-test, setup-dev)
 Developer Tooling:     3 scripts
 Version Control:       1 module (Git)
 Language Support:      +3 languages (Python, TypeScript, JavaScript)
-Total Enhancements:    6 major features
+Analytics:             1 module (Statistics) - 17+ languages detected
+Total Enhancements:    7 major features
 ```
 
 ### Impact
@@ -481,7 +682,9 @@ Total Enhancements:    6 major features
 Setup Time Reduction:  90% (from ~60min to ~5min)
 Test Speed:            10x faster (smoke tests vs full suite)
 Language Support:      +300% (Lisp → Lisp + Python + TypeScript + JavaScript)
+Language Detection:    17+ languages for analytics
 Code Analysis:         +Historical context via Git
+Project Insights:      +Comprehensive metrics (files, lines, symbols, complexity)
 Developer Experience:  Significantly improved
 Web Stack Support:     Complete (TypeScript + JavaScript)
 ```
@@ -491,6 +694,8 @@ Web Stack Support:     Complete (TypeScript + JavaScript)
 ## Commits
 
 ```
+9f96efd - Add project statistics and analytics module (Phase 11)
+10c3e9d - Update ENHANCEMENTS-SUMMARY.md with TypeScript/JavaScript parser
 a9d0eb1 - Add TypeScript/JavaScript language parser
 e370cf5 - Add Python language parser for multi-language support
 811242f - Add Git integration module for change tracking
@@ -509,9 +714,9 @@ da46eee - Update SESSION-CONTEXT.md: All 7 phases complete + UI testing
 **High Priority**:
 1. ✅ **TypeScript Parser** - Complete the web development stack (DONE)
 2. ✅ **JavaScript Parser** - Frontend code analysis (DONE)
-3. **Project Statistics** - Code metrics and analytics
-4. **Complexity Metrics** - Cyclomatic complexity, cognitive complexity
-5. **Dependency Analysis** - Import/export graph generation
+3. ✅ **Project Statistics** - Code metrics and analytics (DONE)
+4. **Advanced Complexity Metrics** - Cyclomatic complexity, cognitive complexity per-function
+5. **Dependency Graph** - Import/export dependency visualization
 
 **Medium Priority**:
 6. **Go Parser** - Systems language support
