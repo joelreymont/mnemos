@@ -1,0 +1,149 @@
+name: Hemis CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  backend-tests:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Setup SBCL
+      uses: 40ants/setup-lisp@v2
+      with:
+        implementation: sbcl-bin
+
+    - name: Install Quicklisp
+      run: |
+        curl -O https://beta.quicklisp.org/quicklisp.lisp
+        sbcl --non-interactive --load quicklisp.lisp \
+          --eval '(quicklisp-quickstart:install :path "~/quicklisp/")' \
+          --eval '(ql:add-to-init-file)'
+
+    - name: Install dependencies
+      run: |
+        cd packages/backend
+        sbcl --non-interactive \
+          --eval '(ql:quickload :hemis)' \
+          --eval '(quit)'
+
+    - name: Run backend tests
+      run: |
+        cd packages/backend
+        sbcl --non-interactive \
+          --eval '(ql:quickload :hemis/tests)' \
+          --eval '(asdf:test-system :hemis)' \
+          --eval '(quit)'
+
+    - name: Run smoke tests
+      run: |
+        chmod +x scripts/smoke-test.sh
+        ./scripts/smoke-test.sh
+
+  frontend-tests:
+    name: Frontend Tests
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+        cache: 'npm'
+        cache-dependency-path: packages/ui/package-lock.json
+
+    - name: Install dependencies
+      run: |
+        cd packages/ui
+        npm ci
+
+    - name: Run linter
+      run: |
+        cd packages/ui
+        npm run lint
+
+    - name: Run type check
+      run: |
+        cd packages/ui
+        npm run type-check
+
+    - name: Run unit tests
+      run: |
+        cd packages/ui
+        npm test -- --coverage
+
+    - name: Upload coverage
+      uses: codecov/codecov-action@v3
+      with:
+        files: ./packages/ui/coverage/lcov.info
+        flags: frontend
+
+  code-quality:
+    name: Code Quality Analysis
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests]
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Setup SBCL
+      uses: 40ants/setup-lisp@v2
+      with:
+        implementation: sbcl-bin
+
+    - name: Install Quicklisp
+      run: |
+        curl -O https://beta.quicklisp.org/quicklisp.lisp
+        sbcl --non-interactive --load quicklisp.lisp \
+          --eval '(quicklisp-quickstart:install :path "~/quicklisp/")' \
+          --eval '(ql:add-to-init-file)'
+
+    - name: Generate quality report
+      run: |
+        sbcl --script packages/backend/demo-quality.lisp > quality-report.txt
+
+    - name: Upload quality report
+      uses: actions/upload-artifact@v3
+      with:
+        name: quality-report
+        path: quality-report.txt
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-tests]
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Run system verification
+      run: |
+        chmod +x scripts/verify-system.sh
+        ./scripts/verify-system.sh --quick
+
+    - name: Build Docker image
+      run: |
+        docker build -t hemis:test -f docker/Dockerfile .
+
+    - name: Run integration tests in Docker
+      run: |
+        docker run --rm hemis:test /app/scripts/smoke-test.sh

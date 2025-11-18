@@ -109,7 +109,14 @@
       :serial t
       :components
       ((:file "package")
-       (:file "complexity-metrics"))))))
+       (:file "complexity-metrics")))
+
+     ;; Code quality reports
+     (:module "quality"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "quality-reports"))))))
 
   :in-order-to ((test-op (test-op "hemis/tests"))))
 

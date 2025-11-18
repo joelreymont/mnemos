@@ -1,0 +1,168 @@
+stages:
+  - build
+  - test
+  - quality
+  - deploy
+
+variables:
+  QUICKLISP_HOME: "${CI_PROJECT_DIR}/quicklisp"
+
+# Cache Quicklisp and npm dependencies
+cache:
+  paths:
+    - quicklisp/
+    - packages/ui/node_modules/
+
+backend-build:
+  stage: build
+  image: daewok/sbcl:latest
+  script:
+    - curl -O https://beta.quicklisp.org/quicklisp.lisp
+    - sbcl --non-interactive --load quicklisp.lisp
+        --eval "(quicklisp-quickstart:install :path \"${QUICKLISP_HOME}/\")"
+    - cd packages/backend
+    - sbcl --non-interactive
+        --eval "(load \"${QUICKLISP_HOME}/setup.lisp\")"
+        --eval "(ql:quickload :hemis)"
+        --eval "(quit)"
+  artifacts:
+    paths:
+      - packages/backend/
+    expire_in: 1 hour
+
+backend-tests:
+  stage: test
+  image: daewok/sbcl:latest
+  dependencies:
+    - backend-build
+  script:
+    - cd packages/backend
+    - sbcl --non-interactive
+        --eval "(load \"${QUICKLISP_HOME}/setup.lisp\")"
+        --eval "(ql:quickload :hemis/tests)"
+        --eval "(asdf:test-system :hemis)"
+        --eval "(quit)"
+  coverage: '/Lines:\s+(\d+\.\d+)%/'
+
+frontend-build:
+  stage: build
+  image: node:18
+  script:
+    - cd packages/ui
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - packages/ui/dist/
+    expire_in: 1 hour
+
+frontend-tests:
+  stage: test
+  image: node:18
+  dependencies:
+    - frontend-build
+  script:
+    - cd packages/ui
+    - npm run lint
+    - npm run type-check
+    - npm test -- --coverage
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: packages/ui/coverage/cobertura-coverage.xml
+
+smoke-tests:
+  stage: test
+  image: daewok/sbcl:latest
+  dependencies:
+    - backend-build
+  script:
+    - chmod +x scripts/smoke-test.sh
+    - ./scripts/smoke-test.sh
+
+code-quality:
+  stage: quality
+  image: daewok/sbcl:latest
+  dependencies:
+    - backend-build
+  script:
+    - sbcl --script packages/backend/demo-quality.lisp > quality-report.txt
+    - cat quality-report.txt
+  artifacts:
+    paths:
+      - quality-report.txt
+    expire_in: 30 days
+
+complexity-analysis:
+  stage: quality
+  image: daewok/sbcl:latest
+  dependencies:
+    - backend-build
+  script:
+    - sbcl --script packages/backend/demo-complexity.lisp > complexity-report.txt
+    - cat complexity-report.txt
+  artifacts:
+    paths:
+      - complexity-report.txt
+    expire_in: 30 days
+
+dependency-analysis:
+  stage: quality
+  image: daewok/sbcl:latest
+  dependencies:
+    - backend-build
+  script:
+    - sbcl --script packages/backend/demo-deps.lisp > deps-report.txt
+    - cat deps-report.txt
+  artifacts:
+    paths:
+      - deps-report.txt
+      - hemis-dependencies.dot
+    expire_in: 30 days
+
+system-verification:
+  stage: quality
+  image: daewok/sbcl:latest
+  dependencies:
+    - backend-build
+    - frontend-build
+  script:
+    - chmod +x scripts/verify-system.sh
+    - ./scripts/verify-system.sh --quick
+
+docker-build:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  script:
+    - docker build -t hemis:${CI_COMMIT_SHA} -f docker/Dockerfile .
+    - docker tag hemis:${CI_COMMIT_SHA} hemis:latest
+  only:
+    - main
+    - develop
+
+deploy-staging:
+  stage: deploy
+  image: docker:latest
+  script:
+    - echo "Deploy to staging environment"
+    - docker push hemis:${CI_COMMIT_SHA}
+  environment:
+    name: staging
+  only:
+    - develop
+
+deploy-production:
+  stage: deploy
+  image: docker:latest
+  script:
+    - echo "Deploy to production environment"
+    - docker push hemis:${CI_COMMIT_SHA}
+  environment:
+    name: production
+  when: manual
+  only:
+    - main
