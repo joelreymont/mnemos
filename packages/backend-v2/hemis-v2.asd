@@ -50,6 +50,13 @@
                   :serial t
                   :components
                   ((:file "telemetry")))
+                 (:module "plugins"
+                  :serial t
+                  :components
+                  ((:file "package")
+                   (:file "manager")
+                   (:file "loader")
+                   (:file "api")))
                  (:module "notes"
                   :serial t
                   :components
@@ -80,6 +87,7 @@
                    (:file "ast-api")
                    (:file "tags-api")
                    (:file "search-api")
+                   (:file "plugins-api")
                    (:file "server")
                    (:file "http-server"))))))
   :in-order-to ((test-op (test-op "hemis-v2/tests"))))
