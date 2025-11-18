@@ -1,10 +1,11 @@
 .PHONY: help install test test-backend test-frontend test-api test-all \
         validate-backend frontend dev-frontend \
         start-backend stop-backend clean \
-        ci check-sbcl check-node
+        ci check-sbcl check-node \
+        app app-run app-clean develop stop-dev
 
 # Default target
-.DEFAULT_GOAL := help
+.DEFAULT_GOAL := app
 
 # Colors for output
 CYAN := \033[0;36m
@@ -19,6 +20,22 @@ help: ## Display this help message
 	@echo "$(CYAN)Hemis v2 - Development Makefile$(NC)"
 	@echo ""
 	@awk 'BEGIN {FS = ":.*##"; printf "Usage:\n  make $(CYAN)<target>$(NC)\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  $(CYAN)%-20s$(NC) %s\n", $$1, $$2 } /^##@/ { printf "\n$(GREEN)%s$(NC)\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
+
+##@ Application
+
+app: check-sbcl check-node install-backend ## Build macOS application bundle (default)
+	@echo "$(CYAN)Building Hemis.app...$(NC)"
+	@./scripts/build-macos-app.sh
+
+app-run: app ## Build and run the macOS app
+	@echo "$(CYAN)Starting Hemis.app...$(NC)"
+	@open dist/Hemis.app || dist/Hemis.app/Contents/MacOS/hemis
+
+app-clean: ## Clean macOS app build artifacts
+	@echo "$(CYAN)Cleaning app build...$(NC)"
+	@rm -rf dist/Hemis.app
+	@rm -f packages/backend-v2/hemis
+	@echo "$(GREEN)✓ App build cleaned$(NC)"
 
 ##@ Installation
 
@@ -134,6 +151,28 @@ dev: start-backend-bg ## Start full development environment
 	@echo "$(CYAN)Starting full development environment...$(NC)"
 	@sleep 2
 	@$(MAKE) dev-frontend
+
+develop: check-sbcl check-node ## Start development with hot reload (backend + frontend)
+	@echo "$(CYAN)╔════════════════════════════════════════╗$(NC)"
+	@echo "$(CYAN)║   Hemis Development Environment       ║$(NC)"
+	@echo "$(CYAN)╚════════════════════════════════════════╝$(NC)"
+	@echo ""
+	@echo "$(CYAN)Backend:$(NC)  http://localhost:7777"
+	@echo "$(CYAN)Frontend:$(NC) http://localhost:3000"
+	@echo ""
+	@echo "$(YELLOW)Starting services...$(NC)"
+	@echo ""
+	@$(MAKE) start-backend-bg
+	@sleep 3
+	@echo ""
+	@echo "$(GREEN)✓ Backend ready$(NC)"
+	@echo "$(CYAN)Starting frontend dev server...$(NC)"
+	@echo ""
+	@cd packages/ui-v2 && npm run dev
+
+stop-dev: stop-backend ## Stop development environment
+	@echo "$(CYAN)Stopping development environment...$(NC)"
+	@echo "$(GREEN)✓ Development environment stopped$(NC)"
 
 ##@ Continuous Integration
 

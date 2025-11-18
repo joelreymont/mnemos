@@ -2,8 +2,8 @@
 
 **Last Updated:** 2025-11-18
 **Session Branch:** claude/hemis-second-brain-015pCzukLuhho1hpijeKLQpC
-**Current Phase:** Phase 4 COMPLETE - Testing Infrastructure & Build Automation
-**Status:** Phases 1-4 complete, production-ready testing infrastructure
+**Current Phase:** Phase 5 COMPLETE - macOS Application Bundle
+**Status:** Phases 1-5 complete, standalone macOS app with default `make` target
 
 ## Quick Resume
 
@@ -422,6 +422,89 @@ git push -u origin claude/hemis-second-brain-015pCzukLuhho1hpijeKLQpC
 - packages/ui-v2/src/components/FileBrowser/FileBrowser.tsx (fixed)
 - packages/ui-v2/src/components/Notes/NoteCard.tsx (fixed)
 - packages/ui-v2/tsconfig.json (adjusted)
+
+### Phase 5: macOS Application Bundle - COMPLETED
+
+**Created standalone macOS application with single SBCL binary:**
+
+1. **Binary Build Script** - build-binary.lisp
+   - Uses `save-lisp-and-die` to create standalone executable
+   - Includes all Hemis v2 code and dependencies
+   - Main entry point with CLI arg parsing (--help, --version)
+   - Environment variable support (HEMIS_PORT, HEMIS_DB, HEMIS_STATIC)
+   - Graceful shutdown handling (Ctrl+C)
+   - Compressed binary (~50-100 MB)
+
+2. **macOS App Bundle Builder** - scripts/build-macos-app.sh
+   - Creates proper .app bundle structure
+   - Builds SBCL binary and frontend
+   - Copies files to correct locations
+   - Sets permissions and creates metadata
+   - Proper macOS bundle structure with Info.plist and PkgInfo
+
+3. **App Bundle Structure**
+   ```
+   Hemis.app/
+   ├── Contents/
+   │   ├── Info.plist              # App metadata
+   │   ├── PkgInfo                 # App type identifier
+   │   ├── MacOS/
+   │   │   └── hemis               # Standalone SBCL binary
+   │   └── Resources/
+   │       └── static/             # Frontend build output
+   │           ├── index.html
+   │           └── assets/
+   ```
+
+4. **Backend Enhancements** - http-server.lisp
+   - Added static file serving support
+   - Configurable static directory via :static-dir parameter
+   - MIME type detection for common file types
+   - SPA routing support (serves index.html for non-API routes)
+   - Security: path traversal prevention
+
+5. **Makefile Updates**
+   - Changed default target to `app` (builds macOS bundle)
+   - Added `app` target - builds Hemis.app bundle
+   - Added `app-run` target - builds and runs the app
+   - Added `app-clean` target - cleans build artifacts
+   - Added `develop` target - development mode with hot reload
+   - Added `stop-dev` target - stops development environment
+   - Updated .PHONY declarations
+
+6. **Development Mode** - `make develop`
+   - Starts backend server in background
+   - Starts frontend dev server with Vite
+   - Backend on http://localhost:7777
+   - Frontend on http://localhost:3000 with hot reload
+   - Integrated console output
+
+7. **Documentation**
+   - Created MACOS_APP_PLAN.md - Detailed implementation plan
+   - Created README_MACOS_APP.md - Complete user and developer guide
+   - Documented build process, distribution options, troubleshooting
+   - Included architecture diagram and feature checklist
+
+**Key Achievement:** Running `make` now builds a complete, self-contained macOS application bundle that users can drag to Applications and run. The app includes both backend (SBCL binary) and frontend (static files) in a single package.
+
+**Usage:**
+```bash
+make              # Build Hemis.app
+make app-run      # Build and run
+make develop      # Development mode with hot reload
+```
+
+**Distribution Ready:** App can be distributed as .zip, signed with Apple Developer cert, and notarized for macOS Gatekeeper compliance.
+
+**Files Created/Modified This Phase:**
+- packages/backend-v2/build-binary.lisp (new)
+- scripts/build-macos-app.sh (new)
+- scripts/Info.plist.template (new)
+- MACOS_APP_PLAN.md (new)
+- README_MACOS_APP.md (new)
+- Makefile (updated - new default target, app targets, develop target)
+- packages/backend-v2/src/api/http-server.lisp (updated - static file serving)
+- packages/backend-v2/start-server.lisp (updated - static-dir support)
 
 ## Next Actions
 

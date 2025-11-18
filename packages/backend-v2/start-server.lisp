@@ -12,9 +12,12 @@
   (let ((port (or (parse-integer (or (uiop:getenv "HEMIS_PORT") "7777")
                                 :junk-allowed t)
                   7777))
-        (db-path (or (uiop:getenv "HEMIS_DB") "hemis.db")))
+        (db-path (or (uiop:getenv "HEMIS_DB") "hemis.db"))
+        (static-dir (uiop:getenv "HEMIS_STATIC")))
 
-    (hemis-v2.api:start-http-server :port port :database-path db-path)
+    (hemis-v2.api:start-http-server :port port
+                                    :database-path db-path
+                                    :static-dir static-dir)
 
     (format t "Press Ctrl+C to stop the server~%~%")
 
