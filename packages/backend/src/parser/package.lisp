@@ -49,4 +49,15 @@
    #:extract-python-classes
    #:extract-python-variables
    #:extract-python-imports
-   #:register-python-parser))
+   #:register-python-parser
+
+   ;; TypeScript/JavaScript parser
+   #:parse-typescript-file
+   #:extract-ts-functions
+   #:extract-ts-classes
+   #:extract-ts-interfaces
+   #:extract-ts-types
+   #:extract-ts-variables
+   #:extract-ts-imports
+   #:register-typescript-parser
+   #:register-javascript-parser))

@@ -76,6 +76,7 @@
        (:file "languages")
        (:file "sexp-parser")
        (:file "python-parser")
+       (:file "typescript-parser")
        (:file "tree-sitter")
        (:file "registry")))
 
