@@ -2,8 +2,8 @@
 
 **Last Updated:** 2025-11-18
 **Session Branch:** claude/hemis-second-brain-015pCzukLuhho1hpijeKLQpC
-**Current Phase:** Phase 2 COMPLETE - AST Integration & JSON-RPC API
-**Status:** Phases 1 & 2 complete, ready for full-stack integration
+**Current Phase:** Phase 3 COMPLETE - Full-Stack Integration
+**Status:** Phases 1, 2 & 3 complete, full-stack application ready
 
 ## Quick Resume
 
@@ -89,12 +89,26 @@ hemis/
 - [x] Created interactive demo script
 - [x] Updated documentation with API reference
 
+### Phase 3: Full-Stack Integration - COMPLETED
+- [x] Implemented Hunchentoot HTTP server with CORS support
+- [x] Created server startup script with environment variables
+- [x] Built NoteBrowser component with filtering and search
+- [x] Built FileBrowser component with hierarchical tree
+- [x] Enhanced NoteCard with expanded view and delete
+- [x] Created IntegratedApp with three-panel layout
+- [x] Updated main entry point to use IntegratedApp
+- [x] Updated ASDF system definition
+- [x] Written comprehensive integration guide
+- [x] Committed and pushed Phase 3
+
 ### Statistics
-- Backend: 12 modules, 3200+ lines of Common Lisp
-- Frontend: 14 components, 1800+ lines of TypeScript/React
+- Backend: 15 modules, 3,350+ lines of Common Lisp
+- Frontend: 18 components, 2,500+ lines of TypeScript/React
 - Tests: 50+ tests covering all backend functionality
 - API: 13 JSON-RPC methods fully implemented
-- UI Components: 6 Shadcn components + 6 custom note components
+- HTTP Server: Hunchentoot with CORS, health check endpoint
+- UI Components: 6 Shadcn components + 9 custom components
+- Documentation: INTEGRATION_GUIDE.md (400+ lines)
 
 ### What Works
 - SQLite database with FTS5 search
@@ -112,6 +126,11 @@ hemis/
 - TypeScript API client with full type safety
 - Demo UI with sample notes
 - Interactive demo script (demo-api.lisp)
+- HTTP server with Hunchentoot (CORS enabled)
+- NoteBrowser with filtering and search
+- FileBrowser with hierarchical tree
+- IntegratedApp with three-panel layout
+- Full-stack integration guide
 
 ## Database Schema
 
@@ -188,23 +207,36 @@ CREATE VIRTUAL TABLE notes_fts USING fts5(title, content, content=notes);
 ## Key Files
 
 ### Frontend
+- `packages/ui-v2/src/IntegratedApp.tsx` - Main application layout
+- `packages/ui-v2/src/components/NoteBrowser/NoteBrowser.tsx` - Note browsing and filtering
+- `packages/ui-v2/src/components/FileBrowser/FileBrowser.tsx` - File tree browser
 - `packages/ui-v2/src/components/NoteEditor.tsx` - Note editing with markdown
 - `packages/ui-v2/src/components/NoteIndicator.tsx` - Collapsed state (rectangles)
 - `packages/ui-v2/src/components/NoteStack.tsx` - Expanded state (PostIt)
+- `packages/ui-v2/src/components/NoteCard.tsx` - Note display card
 - `packages/ui-v2/src/components/NoteLinking.tsx` - [[ autocomplete
 - `packages/ui-v2/src/components/CodeViewer/` - Monaco editor integration
-- `packages/ui-v2/src/hooks/useNotes.ts` - Note operations
-- `packages/ui-v2/src/hooks/useBacklinks.ts` - Backlink tracking
+- `packages/ui-v2/src/hooks/useNotesApi.ts` - Note API operations
+- `packages/ui-v2/src/services/notes-api.ts` - API client
 
 ### Backend
+- `packages/backend-v2/start-server.lisp` - HTTP server startup script
+- `packages/backend-v2/src/api/http-server.lisp` - Hunchentoot HTTP server
+- `packages/backend-v2/src/api/server.lisp` - JSON-RPC handler
+- `packages/backend-v2/src/api/notes-api.lisp` - Notes API endpoints
+- `packages/backend-v2/src/api/ast-api.lisp` - AST API endpoints
+- `packages/backend-v2/src/api/tags-api.lisp` - Tags API endpoints
+- `packages/backend-v2/src/api/search-api.lisp` - Search API endpoints
 - `packages/backend-v2/src/notes/database.lisp` - SQLite operations
 - `packages/backend-v2/src/notes/storage.lisp` - Note CRUD
 - `packages/backend-v2/src/notes/linking.lisp` - Link management
 - `packages/backend-v2/src/notes/search.lisp` - Full-text search
-- `packages/backend-v2/src/ast/parser.lisp` - Tree-sitter integration
+- `packages/backend-v2/src/ast/parser.lisp` - JavaScript parser
 - `packages/backend-v2/src/ast/attachment.lisp` - Note-AST binding
 - `packages/backend-v2/src/tags/hierarchy.lisp` - Tag storage
-- `packages/backend-v2/src/api/notes-api.lisp` - JSON-RPC handlers
+
+### Documentation
+- `INTEGRATION_GUIDE.md` - Full-stack setup and usage guide
 
 ## Technology Decisions
 
