@@ -2,8 +2,8 @@
 
 **Last Updated:** 2025-11-18
 **Session Branch:** claude/hemis-second-brain-015pCzukLuhho1hpijeKLQpC
-**Current Phase:** Phase 1 - Foundation COMPLETE, Phase 2 Ready
-**Status:** Phase 1 implementation complete with demo UI
+**Current Phase:** Phase 2 COMPLETE - AST Integration & JSON-RPC API
+**Status:** Phases 1 & 2 complete, ready for full-stack integration
 
 ## Quick Resume
 
@@ -77,22 +77,41 @@ hemis/
 - [x] Implemented [[ autocomplete for note linking
 - [x] Created complete demo UI showcasing all features
 
+### Phase 2: AST Integration & JSON-RPC API - COMPLETED
+- [x] Created AST module with JavaScript parser (regex-based)
+- [x] Implemented AST node tracking and change detection
+- [x] Built note-to-AST attachment system
+- [x] Created JSON-RPC API endpoints (notes, AST, tags, search)
+- [x] Implemented API server with request handling
+- [x] Built TypeScript API client for frontend
+- [x] Created useNotesApi React hook
+- [x] Written 15+ new tests for AST and API
+- [x] Created interactive demo script
+- [x] Updated documentation with API reference
+
 ### Statistics
-- Backend: 8 modules, 2000+ lines of Common Lisp
-- Frontend: 12 components, 1500+ lines of TypeScript/React
-- Tests: 35+ tests covering database, notes, linking, tags, search
+- Backend: 12 modules, 3200+ lines of Common Lisp
+- Frontend: 14 components, 1800+ lines of TypeScript/React
+- Tests: 50+ tests covering all backend functionality
+- API: 13 JSON-RPC methods fully implemented
 - UI Components: 6 Shadcn components + 6 custom note components
 
 ### What Works
 - SQLite database with FTS5 search
 - Note CRUD operations
-- Two-way note linking
-- Hierarchical tags
+- Two-way note linking with backlinks
+- Hierarchical tags with path-based queries
+- JavaScript AST parsing (functions, classes, arrow functions)
+- AST node tracking and change detection
+- Note-to-AST attachment with automatic re-attachment
 - Monaco Editor with note overlays
 - Collapsed/expanded note states
 - Note editor with markdown support
 - Autocomplete for note linking
+- JSON-RPC API with 13 methods
+- TypeScript API client with full type safety
 - Demo UI with sample notes
+- Interactive demo script (demo-api.lisp)
 
 ## Database Schema
 
