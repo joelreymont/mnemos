@@ -130,7 +130,20 @@
       :serial t
       :components
       ((:file "package")
-       (:file "plugin-system"))))))
+       (:file "plugin-system")))
+
+     ;; Vector embeddings
+     (:module "embeddings"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "embeddings")))
+
+     ;; Dashboard API
+     (:module "api"
+      :serial t
+      :components
+      ((:file "dashboard-api"))))))
 
   :in-order-to ((test-op (test-op "hemis/tests"))))
 
