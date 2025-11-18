@@ -23,7 +23,9 @@
       ((:file "package")
        (:file "types")
        (:file "utils")
-       (:file "errors")))
+       (:file "errors")
+       (:file "logging")
+       (:file "monitoring")))
 
      ;; Configuration
      (:module "config"

@@ -63,11 +63,52 @@
    #:hemis-config-error
    #:hemis-index-error
 
-   ;; Logging
+   ;; Logging - basic functions (backward compatible)
    #:log-info
    #:log-warn
    #:log-error
    #:log-debug
+
+   ;; Enhanced logging
+   #:*log-format*
+   #:*log-file*
+   #:*log-max-size*
+   #:*log-keep-count*
+   #:*module-log-levels*
+   #:set-log-level
+   #:get-log-level
+   #:log-trace
+   #:log-debug-module
+   #:log-info-module
+   #:log-warn-module
+   #:log-error-module
+   #:log-fatal
+   #:write-log
+   #:log-with-context
+   #:with-timing
+   #:initialize-logging
+   #:tail-log
+   #:grep-log
+
+   ;; Monitoring and health checks
+   #:record-metric
+   #:get-metric
+   #:get-metric-history
+   #:clear-metrics
+   #:collect-system-metrics
+   #:record-request
+   #:record-error
+   #:get-request-stats
+   #:register-health-check
+   #:run-all-health-checks
+   #:health-check-response
+   #:initialize-monitoring
+   #:enable-profiling
+   #:disable-profiling
+   #:reset-profiling
+   #:with-profiling
+   #:get-profile-report
+   #:print-profile-report
 
    ;; Time utilities
    #:timestamp
