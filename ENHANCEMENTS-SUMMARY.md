@@ -651,17 +651,240 @@ sbcl --script packages/backend/demo-stats.lisp
 
 ---
 
+### Phase 12: Dependency Graph Analysis
+
+**Goal**: Understand and visualize module dependencies
+
+#### Dependency Graph Module (`packages/backend/src/deps/`)
+**Commit**: b4f725f
+**Lines**: ~600 (package + implementation + demo)
+
+**Features**:
+- Multi-language import/export extraction
+- Complete dependency graph construction
+- Circular dependency detection
+- Orphaned module identification
+- Hub module analysis
+- Coupling and stability metrics
+- DOT format export for Graphviz
+- Dependency tree navigation
+- Detailed analysis reports
+
+**Supported Languages**:
+- **Lisp**: use-package, require, asdf:load-system
+- **Python**: import, from...import
+- **TypeScript/JavaScript**: import...from, require()
+
+**Core Capabilities**:
+
+1. **Import Extraction**:
+   - Lisp: `(use-package :pkg)`, `(require :sys)`, `(asdf:load-system :sys)`
+   - Python: `import module`, `from module import name`
+   - TS/JS: `import {...} from 'module'`, `require('module')`
+
+2. **Export Extraction**:
+   - TypeScript/JavaScript: `export function/class/const/interface/type`
+   - Symbol-level tracking for fine-grained analysis
+
+3. **Graph Construction**:
+   - Automatic file discovery with language filtering
+   - Node creation for each module
+   - Edge creation based on import relationships
+   - Bidirectional dependency tracking
+
+4. **Cycle Detection**:
+   - Depth-first search for circular dependencies
+   - Path reconstruction for debugging
+   - Multiple cycle identification
+
+5. **Metrics**:
+   - **Fan-in**: Number of modules depending on this
+   - **Fan-out**: Number of modules this depends on
+   - **Instability**: `fan-out / (fan-in + fan-out)` [0=stable, 1=unstable]
+   - **Coupling score**: Total connections
+   - **Average coupling**: Project-wide metric
+
+6. **Pattern Detection**:
+   - Orphaned modules (no connections)
+   - Hub modules (high fan-in, threshold configurable)
+   - Highly coupled modules
+   - Unstable modules
+
+**Data Structures**:
+
+```lisp
+;; Dependency node (module/file)
+(defstruct dependency-node
+  id path language imports exports
+  dependents dependencies)
+
+;; Dependency edge (import relationship)
+(defstruct dependency-edge
+  from to type symbols)
+
+;; Complete graph
+(defstruct dependency-graph
+  nodes edges file-map)
+```
+
+**Example Usage**:
+
+```lisp
+;; Build and analyze graph
+(let ((graph (hemis.deps:build-dependency-graph ".")))
+  (hemis.deps:format-dependency-report graph))
+
+;; Find circular dependencies
+(let* ((graph (hemis.deps:build-dependency-graph "."))
+       (cycles (hemis.deps:find-circular-dependencies graph)))
+  (format t "Found ~D circular dependencies~%" (length cycles))
+  (dolist (cycle cycles)
+    (format t "  ~{~A~^ -> ~}~%" cycle)))
+
+;; Analyze specific module
+(let* ((graph (hemis.deps:build-dependency-graph "."))
+       (node-id "packages/backend/src/core/utils.lisp")
+       (node (gethash node-id (hemis.deps:graph-file-map graph))))
+  (format t "Fan-in: ~D~%" (hemis.deps:node-fan-in node))
+  (format t "Fan-out: ~D~%" (hemis.deps:node-fan-out node))
+  (format t "Instability: ~,2F~%" (hemis.deps:node-instability node)))
+
+;; Export to Graphviz DOT format
+(let ((graph (hemis.deps:build-dependency-graph ".")))
+  (with-open-file (stream "deps.dot" :direction :output)
+    (hemis.deps:export-to-dot graph stream)))
+;; Then: dot -Tpng deps.dot -o deps.png
+
+;; Get dependency tree
+(let* ((graph (hemis.deps:build-dependency-graph "."))
+       (tree (hemis.deps:get-dependency-tree graph "some-module.lisp")))
+  (print tree))
+```
+
+**Sample Output**:
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Dependency Analysis Report
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Overall:
+  Modules:              98
+  Dependencies:        145
+  Avg Coupling:       2.96
+
+Circular Dependencies: 2
+  core/utils -> index/scanner -> core/utils
+  parser/registry -> parser/sexp-parser -> parser/registry
+
+Orphaned Modules: 5
+  tools/legacy-tool
+  config/deprecated
+  ...
+
+Hub Modules (high fan-in): 8
+  core/utils (fan-in: 42, fan-out: 5, instability: 0.11)
+  core/types (fan-in: 38, fan-out: 2, instability: 0.05)
+  core/logging (fan-in: 35, fan-out: 3, instability: 0.08)
+  index/symbol-graph (fan-in: 15, fan-out: 8, instability: 0.35)
+  ...
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+```
+
+**DOT Export (Graphviz)**:
+
+```dot
+digraph dependencies {
+  rankdir=LR;
+  node [shape=box];
+
+  "core/utils" [label="utils"];
+  "core/types" [label="types"];
+  "index/scanner" [label="scanner"];
+
+  "index/scanner" -> "core/utils";
+  "index/scanner" -> "core/types";
+  "parser/registry" -> "core/utils";
+  ...
+}
+```
+
+**Implementation Details**:
+
+- **Path resolution**: Attempts to match imports to actual files
+- **Language-aware**: Uses appropriate regex for each language
+- **Efficient**: Hash-map based lookups for O(1) node access
+- **Extensible**: Easy to add new language support
+- **Integrated**: Uses stats module for language detection
+
+**Use Cases**:
+
+1. **Refactoring**: Identify highly coupled modules to decouple
+2. **Architecture Review**: Visualize module relationships
+3. **Dependency Cleanup**: Find and remove orphaned modules
+4. **Circular Dep Fix**: Detect and break circular dependencies
+5. **Stability Analysis**: Identify unstable modules needing stabilization
+6. **Impact Analysis**: Understand ripple effects of changes
+7. **Documentation**: Auto-generate architecture diagrams
+
+**Metrics Explained**:
+
+- **Instability = 0**: Module is maximally stable (many dependents, few dependencies)
+  - Core utilities should have low instability
+  - Changes affect many other modules
+
+- **Instability = 1**: Module is maximally unstable (few dependents, many dependencies)
+  - Entry points/main modules have high instability
+  - Changes don't affect other modules
+
+- **Ideal**: Core modules near 0, leaf modules near 1
+
+**Demo Script**:
+
+`demo-deps.lisp` demonstrates the module:
+```bash
+sbcl --script packages/backend/demo-deps.lisp
+```
+
+Outputs:
+- Complete dependency analysis report
+- `hemis-dependencies.dot` file for visualization
+
+**Future Enhancements**:
+- Interactive dependency browser
+- Dependency diff between commits
+- Suggest refactoring opportunities
+- Detect violation of dependency rules
+- Integration with architecture decision records
+- Module cohesion metrics
+- Layer violation detection
+- Export to other formats (JSON, SVG, Mermaid)
+- Real-time dependency tracking
+- Dead code detection via dependency analysis
+
+**Benefits**:
+- Visual understanding of architecture
+- Early detection of design issues
+- Refactoring guidance
+- Architecture documentation
+- Code review insights
+- Onboarding aid for new developers
+- Foundation for architecture governance
+
+---
+
 ## Statistics
 
 ### Code Metrics
 ```
-New Files:         12
-Lines Added:       ~2,870
+New Files:         15
+Lines Added:       ~3,470
   - Scripts:       ~1,120
   - Git Module:    ~650
   - Python Parser: ~250
   - TS/JS Parser:  ~320
   - Stats Module:  ~830
+  - Deps Module:   ~600
   - Tests:         ~380
 
 New Tests:         38+ (18 Git, 20+ Stats)
@@ -673,8 +896,10 @@ New Scripts:       3 (verify, smoke-test, setup-dev)
 Developer Tooling:     3 scripts
 Version Control:       1 module (Git)
 Language Support:      +3 languages (Python, TypeScript, JavaScript)
-Analytics:             1 module (Statistics) - 17+ languages detected
-Total Enhancements:    7 major features
+Analytics:             2 modules (Statistics + Dependencies)
+  - Statistics:        17+ languages detected
+  - Dependencies:      Lisp, Python, TypeScript, JavaScript
+Total Enhancements:    8 major features
 ```
 
 ### Impact
@@ -684,7 +909,11 @@ Test Speed:            10x faster (smoke tests vs full suite)
 Language Support:      +300% (Lisp → Lisp + Python + TypeScript + JavaScript)
 Language Detection:    17+ languages for analytics
 Code Analysis:         +Historical context via Git
+                       +Dependency relationships and architecture visualization
 Project Insights:      +Comprehensive metrics (files, lines, symbols, complexity)
+                       +Coupling metrics (fan-in, fan-out, instability)
+Architecture Analysis: +Circular dependency detection
+                       +Orphan and hub module identification
 Developer Experience:  Significantly improved
 Web Stack Support:     Complete (TypeScript + JavaScript)
 ```
@@ -694,6 +923,8 @@ Web Stack Support:     Complete (TypeScript + JavaScript)
 ## Commits
 
 ```
+b4f725f - Add dependency graph analysis module (Phase 12)
+b1f6883 - Document Phase 11 statistics module in ENHANCEMENTS-SUMMARY.md
 9f96efd - Add project statistics and analytics module (Phase 11)
 10c3e9d - Update ENHANCEMENTS-SUMMARY.md with TypeScript/JavaScript parser
 a9d0eb1 - Add TypeScript/JavaScript language parser
@@ -715,8 +946,8 @@ da46eee - Update SESSION-CONTEXT.md: All 7 phases complete + UI testing
 1. ✅ **TypeScript Parser** - Complete the web development stack (DONE)
 2. ✅ **JavaScript Parser** - Frontend code analysis (DONE)
 3. ✅ **Project Statistics** - Code metrics and analytics (DONE)
-4. **Advanced Complexity Metrics** - Cyclomatic complexity, cognitive complexity per-function
-5. **Dependency Graph** - Import/export dependency visualization
+4. ✅ **Dependency Graph** - Import/export dependency visualization (DONE)
+5. **Advanced Complexity Metrics** - Cyclomatic complexity, cognitive complexity per-function
 
 **Medium Priority**:
 6. **Go Parser** - Systems language support
