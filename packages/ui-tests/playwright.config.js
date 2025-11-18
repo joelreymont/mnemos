@@ -31,6 +31,9 @@ module.exports = defineConfig({
     // Base URL for the application
     baseURL: 'http://localhost:8000',
 
+    // Force headless mode
+    headless: true,
+
     // Collect trace on first retry
     trace: 'on-first-retry',
 
@@ -55,6 +58,7 @@ module.exports = defineConfig({
         // Add args for running as root and in restricted environment
         launchOptions: {
           args: [
+            '--headless=new',
             '--no-sandbox',
             '--disable-setuid-sandbox',
             '--disable-dev-shm-usage',
@@ -102,12 +106,11 @@ module.exports = defineConfig({
   ],
 
   // Web server configuration - serves the demo UI on port 8000
-  // Commented out - using manual server for now
-  // webServer: {
-  //   command: 'python3 -m http.server 8000',
-  //   url: 'http://localhost:8000',
-  //   reuseExistingServer: !process.env.CI,
-  //   timeout: 120 * 1000,
-  //   cwd: '../ui/public',
-  // },
+  webServer: {
+    command: 'python3 -m http.server 8000',
+    url: 'http://localhost:8000',
+    reuseExistingServer: !process.env.CI,
+    timeout: 120 * 1000,
+    cwd: '../ui/public',
+  },
 });
