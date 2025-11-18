@@ -4,7 +4,9 @@
         ci check-sbcl check-node \
         app app-run app-clean develop stop-dev watch repl icons dmg \
         linux linux-test linux-clean \
-        sign notarize distribute
+        sign notarize distribute \
+        lint lint-lisp lint-js format check docs coverage dev-watch hot-reload \
+        deb appimage dist
 
 # Default target
 .DEFAULT_GOAL := app
@@ -363,8 +365,55 @@ quick-start: ## Quick start (assumes dependencies installed)
 	@sleep 3
 	@$(MAKE) dev-frontend
 
-format: ## Format code (placeholder)
-	@echo "$(YELLOW)Code formatting not yet implemented$(NC)"
+##@ Development Tools
 
-lint: ## Lint code (placeholder)
-	@echo "$(YELLOW)Linting not yet implemented$(NC)"
+lint: ## Run all linters (Lisp + JavaScript)
+	@echo "$(CYAN)Running linters...$(NC)"
+	@./scripts/dev-tools.sh lint
+
+lint-lisp: ## Lint Common Lisp code only
+	@./scripts/dev-tools.sh lint-lisp
+
+lint-js: ## Lint JavaScript/TypeScript only
+	@./scripts/dev-tools.sh lint-js
+
+format: ## Format code with Prettier and cl-format
+	@echo "$(CYAN)Formatting code...$(NC)"
+	@./scripts/dev-tools.sh format
+
+check: ## Run type checking and static analysis
+	@./scripts/dev-tools.sh check
+
+coverage: ## Generate test coverage report
+	@./scripts/dev-tools.sh coverage
+
+docs: ## Generate API documentation
+	@./scripts/dev-tools.sh docs
+
+dev-watch: ## Watch mode - run checks on file changes
+	@echo "$(CYAN)Starting watch mode...$(NC)"
+	@./scripts/dev-tools.sh watch
+
+dev-all: ## Run all development checks
+	@./scripts/dev-tools.sh all
+
+hot-reload: ## Start backend with hot reload enabled
+	@echo "$(CYAN)Starting backend with hot reload...$(NC)"
+	@cd packages/backend-v2 && sbcl \
+		--eval "(ql:quickload :hemis-v2 :silent t)" \
+		--eval "(hemis-v2.dev.hot-reload:start-hot-reload)" \
+		--eval "(hemis-v2.api:start-http-server :port 7777)" \
+		--eval "(loop (sleep 60))"
+
+##@ Distribution
+
+deb: ## Build Debian/Ubuntu package
+	@echo "$(CYAN)Building DEB package...$(NC)"
+	@./scripts/create-deb.sh
+
+appimage: ## Build AppImage (universal Linux binary)
+	@echo "$(CYAN)Building AppImage...$(NC)"
+	@./scripts/create-appimage.sh
+
+dist: deb appimage dmg ## Build all distribution packages
+	@echo "$(GREEN)✓ All distribution packages built$(NC)"

@@ -11,7 +11,8 @@
                #:cl-ppcre
                #:hunchentoot
                #:cl-who
-               #:bordeaux-threads)
+               #:bordeaux-threads
+               #:ironclad)
   :serial t
   :components ((:module "src"
                 :serial t
@@ -36,6 +37,11 @@
                   :serial t
                   :components
                   ((:file "logger")))
+                 (:module "dev"
+                  :serial t
+                  :components
+                  ((:file "hot-reload")
+                   (:file "api-docs")))
                  (:module "notes"
                   :serial t
                   :components
