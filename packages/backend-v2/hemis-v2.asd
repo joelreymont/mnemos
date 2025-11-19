@@ -120,3 +120,12 @@
                 :components
                 ((:file "api-tests"))))
   :perform (test-op (o c) (symbol-call :hemis-v2/integration-tests :run-all-integration-tests)))
+
+(defsystem "hemis-v2/benchmarks"
+  :description "Performance benchmarks for Hemis v2"
+  :depends-on (#:hemis-v2)
+  :serial t
+  :components ((:module "tests/benchmarks"
+                :components
+                ((:file "benchmarks"))))
+  :perform (test-op (o c) (symbol-call :hemis-v2/benchmarks :run-all-benchmarks)))
