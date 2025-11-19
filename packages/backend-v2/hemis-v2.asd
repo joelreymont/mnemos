@@ -57,6 +57,18 @@
                    (:file "manager")
                    (:file "loader")
                    (:file "api")))
+                 (:module "search"
+                  :serial t
+                  :components
+                  ((:file "advanced")))
+                 (:module "profiling"
+                  :serial t
+                  :components
+                  ((:file "profiler")))
+                 (:module "websocket"
+                  :serial t
+                  :components
+                  ((:file "server")))
                  (:module "notes"
                   :serial t
                   :components
