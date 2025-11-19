@@ -68,7 +68,10 @@
                  (:module "websocket"
                   :serial t
                   :components
-                  ((:file "server")))
+                  ((:file "server")
+                   (:file "handler" :depends-on ("server"))
+                   (:file "server-impl" :depends-on ("server" "handler"))
+                   (:file "events" :depends-on ("server" "handler"))))
                  (:module "notes"
                   :serial t
                   :components

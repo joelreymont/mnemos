@@ -30,23 +30,27 @@
 ;;; Server control
 
 (defun start-websocket-server (&optional (port *websocket-port*))
-  "Start WebSocket server (placeholder for future implementation)"
-  (format t "~&WebSocket server would start on port ~A~%" port)
-  (format t "~&Note: Full WebSocket implementation pending~%")
-  (format t "~&Will support:~%")
-  (format t "~&  - Real-time note updates~%")
-  (format t "~&  - Push notifications~%")
-  (format t "~&  - Topic subscriptions~%")
-  (format t "~&  - JSON-RPC over WebSocket~%")
-  (setf *websocket-server* :placeholder)
-  t)
+  "Start WebSocket server"
+  ;; Try to load implementation
+  (handler-case
+      (progn
+        (require 'hemis-v2/websocket/impl)
+        (funcall (find-symbol "START-WEBSOCKET-SERVER-IMPL"
+                             :hemis-v2/websocket/impl)
+                port))
+    (error (e)
+      (format t "~&Failed to start WebSocket server: ~A~%" e)
+      (format t "~&Make sure hunchensocket is installed: (ql:quickload :hunchensocket)~%")
+      nil)))
 
 (defun stop-websocket-server ()
   "Stop WebSocket server"
-  (when *websocket-server*
-    (format t "~&WebSocket server stopped~%")
-    (setf *websocket-server* nil))
-  t)
+  (handler-case
+      (funcall (find-symbol "STOP-WEBSOCKET-SERVER-IMPL"
+                           :hemis-v2/websocket/impl))
+    (error (e)
+      (format t "~&Failed to stop WebSocket server: ~A~%" e)
+      nil)))
 
 ;;; Event broadcasting
 
