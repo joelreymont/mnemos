@@ -45,7 +45,8 @@
                  (:module "backup"
                   :serial t
                   :components
-                  ((:file "manager")))
+                  ((:file "manager")
+                   (:file "restore" :depends-on ("manager"))))
                  (:module "monitoring"
                   :serial t
                   :components
@@ -103,6 +104,7 @@
                    (:file "tags-api")
                    (:file "search-api")
                    (:file "plugins-api")
+                   (:file "backup-api")
                    (:file "server")
                    (:file "http-server"))))))
   :in-order-to ((test-op (test-op "hemis-v2/tests"))))
