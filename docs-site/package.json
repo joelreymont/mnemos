@@ -1,0 +1,24 @@
+{
+  "name": "hemis-docs",
+  "version": "1.0.0",
+  "description": "Hemis Documentation Site",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "docs:dev": "vitepress dev",
+    "docs:build": "vitepress build",
+    "docs:preview": "vitepress preview"
+  },
+  "keywords": [
+    "hemis",
+    "documentation",
+    "vitepress"
+  ],
+  "author": "Joel Reymont",
+  "license": "MIT",
+  "devDependencies": {
+    "vitepress": "^1.0.0-rc.31",
+    "vue": "^3.4.0"
+  }
+}
