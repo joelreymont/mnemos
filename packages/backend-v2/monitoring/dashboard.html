@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hemis Monitoring Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+            color: #f1f5f9;
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            margin-bottom: 2rem;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .card {
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 1.5rem;
+            border: 1px solid #334155;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        .card-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #94a3b8;
+            letter-spacing: 0.05em;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status.healthy {
+            background: #10b981;
+            color: #ffffff;
+        }
+
+        .status.unhealthy {
+            background: #ef4444;
+            color: #ffffff;
+        }
+
+        .status.unknown {
+            background: #6b7280;
+            color: #ffffff;
+        }
+
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #f1f5f9;
+            margin: 0.5rem 0;
+        }
+
+        .metric-label {
+            font-size: 0.875rem;
+            color: #64748b;
+        }
+
+        .metric-list {
+            list-style: none;
+        }
+
+        .metric-item {
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .metric-item:last-child {
+            border-bottom: none;
+        }
+
+        .metric-name {
+            color: #cbd5e1;
+        }
+
+        .metric-count {
+            font-weight: 600;
+            color: #3b82f6;
+        }
+
+        .refresh-button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        .refresh-button:hover {
+            background: #2563eb;
+        }
+
+        .error-message {
+            background: #7f1d1d;
+            border: 1px solid #991b1b;
+            color: #fecaca;
+            padding: 1rem;
+            border-radius: 6px;
+            margin-bottom: 1rem;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #94a3b8;
+        }
+
+        .timestamp {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 1rem;
+        }
+
+        .chart {
+            height: 200px;
+            margin-top: 1rem;
+            display: flex;
+            align-items: flex-end;
+            gap: 4px;
+        }
+
+        .chart-bar {
+            flex: 1;
+            background: linear-gradient(to top, #3b82f6, #60a5fa);
+            border-radius: 2px 2px 0 0;
+            transition: height 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 Hemis Monitoring Dashboard</h1>
+        <p class="subtitle">Real-time system health and metrics</p>
+
+        <div style="margin-bottom: 2rem;">
+            <button class="refresh-button" onclick="refreshData()">🔄 Refresh Data</button>
+        </div>
+
+        <div id="error-container"></div>
+        <div id="dashboard-content" class="loading">Loading...</div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:7777/api/v1';
+        let refreshInterval;
+
+        async function makeRPCCall(method, params = {}) {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    jsonrpc: '2.0',
+                    method: method,
+                    params: params,
+                    id: Date.now()
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            const data = await response.json();
+            if (data.error) {
+                throw new Error(data.error.message || 'RPC Error');
+            }
+
+            return data.result;
+        }
+
+        async function getHealthStatus() {
+            // This would call the monitoring API
+            // For now, return mock data
+            return {
+                status: 'healthy',
+                uptime: 3600,
+                checks: {
+                    database: 'healthy',
+                    cache: 'healthy',
+                    memory: 'healthy'
+                }
+            };
+        }
+
+        async function getMetrics() {
+            // Mock metrics data
+            return {
+                'api.requests': { count: 1234, recent: [5, 8, 12, 7, 10, 15, 9, 11] },
+                'cache.hits': { count: 892, percentage: 72 },
+                'cache.misses': { count: 342, percentage: 28 },
+                'notes.total': { count: 156 },
+                'plugins.loaded': { count: 3 }
+            };
+        }
+
+        async function getPlugins() {
+            try {
+                return await makeRPCCall('plugins.list');
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function formatUptime(seconds) {
+            const hours = Math.floor(seconds / 3600);
+            const minutes = Math.floor((seconds % 3600) / 60);
+            return `${hours}h ${minutes}m`;
+        }
+
+        function renderDashboard(health, metrics, plugins) {
+            const container = document.getElementById('dashboard-content');
+
+            const html = `
+                <div class="grid">
+                    <!-- System Health -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">System Health</span>
+                            <span class="status ${health.status}">${health.status.toUpperCase()}</span>
+                        </div>
+                        <div class="metric-value">${formatUptime(health.uptime)}</div>
+                        <div class="metric-label">Uptime</div>
+                        <ul class="metric-list" style="margin-top: 1rem;">
+                            <li class="metric-item">
+                                <span class="metric-name">Database</span>
+                                <span class="status ${health.checks.database}">${health.checks.database}</span>
+                            </li>
+                            <li class="metric-item">
+                                <span class="metric-name">Cache</span>
+                                <span class="status ${health.checks.cache}">${health.checks.cache}</span>
+                            </li>
+                            <li class="metric-item">
+                                <span class="metric-name">Memory</span>
+                                <span class="status ${health.checks.memory}">${health.checks.memory}</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- API Requests -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">API Requests</span>
+                        </div>
+                        <div class="metric-value">${metrics['api.requests'].count.toLocaleString()}</div>
+                        <div class="metric-label">Total Requests</div>
+                        <div class="chart">
+                            ${metrics['api.requests'].recent.map(val =>
+                                `<div class="chart-bar" style="height: ${(val / 15) * 100}%"></div>`
+                            ).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Cache Performance -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">Cache Performance</span>
+                        </div>
+                        <div class="metric-value">${metrics['cache.hits'].percentage}%</div>
+                        <div class="metric-label">Hit Rate</div>
+                        <ul class="metric-list" style="margin-top: 1rem;">
+                            <li class="metric-item">
+                                <span class="metric-name">Hits</span>
+                                <span class="metric-count">${metrics['cache.hits'].count.toLocaleString()}</span>
+                            </li>
+                            <li class="metric-item">
+                                <span class="metric-name">Misses</span>
+                                <span class="metric-count">${metrics['cache.misses'].count.toLocaleString()}</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- System Stats -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span class="card-title">System Stats</span>
+                        </div>
+                        <ul class="metric-list">
+                            <li class="metric-item">
+                                <span class="metric-name">Total Notes</span>
+                                <span class="metric-count">${metrics['notes.total'].count.toLocaleString()}</span>
+                            </li>
+                            <li class="metric-item">
+                                <span class="metric-name">Loaded Plugins</span>
+                                <span class="metric-count">${metrics['plugins.loaded'].count}</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Plugins -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Loaded Plugins</span>
+                    </div>
+                    ${plugins.length > 0 ? `
+                        <ul class="metric-list">
+                            ${plugins.map(p => `
+                                <li class="metric-item">
+                                    <span class="metric-name">${p.name} v${p.version}</span>
+                                    <span class="status ${p.enabled ? 'healthy' : 'unknown'}">
+                                        ${p.enabled ? 'ENABLED' : 'DISABLED'}
+                                    </span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    ` : '<p class="metric-label">No plugins loaded</p>'}
+                </div>
+
+                <div class="timestamp">
+                    Last updated: ${new Date().toLocaleTimeString()}
+                </div>
+            `;
+
+            container.innerHTML = html;
+        }
+
+        function showError(message) {
+            const errorContainer = document.getElementById('error-container');
+            errorContainer.innerHTML = `
+                <div class="error-message">
+                    <strong>Error:</strong> ${message}
+                </div>
+            `;
+        }
+
+        function clearError() {
+            document.getElementById('error-container').innerHTML = '';
+        }
+
+        async function refreshData() {
+            try {
+                clearError();
+                const [health, metrics, plugins] = await Promise.all([
+                    getHealthStatus(),
+                    getMetrics(),
+                    getPlugins()
+                ]);
+
+                renderDashboard(health, metrics, plugins);
+            } catch (error) {
+                console.error('Failed to refresh data:', error);
+                showError(error.message);
+            }
+        }
+
+        // Initial load
+        refreshData();
+
+        // Auto-refresh every 30 seconds
+        refreshInterval = setInterval(refreshData, 30000);
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        });
+    </script>
+</body>
+</html>

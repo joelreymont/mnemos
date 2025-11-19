@@ -1,0 +1,104 @@
+version: '3.8'
+
+# Development Docker Compose for Hemis v2
+# Includes backend, monitoring, and plugin development environment
+
+services:
+  # Hemis Backend v2 with SQLite
+  hemis-backend:
+    image: sbcl:latest
+    working_dir: /app
+    ports:
+      - "7777:7777"    # API server
+      - "4005:4005"    # REPL (optional)
+    volumes:
+      - ../../:/app
+      - quicklisp-cache:/root/quicklisp
+    environment:
+      - HEMIS_ENV=development
+      - HEMIS_PORT=7777
+      - HEMIS_DB_PATH=/app/data/hemis-dev.db
+      - HEMIS_LOG_LEVEL=debug
+    command: >
+      sh -c "
+        sbcl --noinform --non-interactive \
+          --eval '(require :asdf)' \
+          --eval '(asdf:load-system :hemis-v2)' \
+          --eval '(hemis-v2/plugins:load-plugins-from-directory \"plugins/\")' \
+          --eval '(hemis-v2.api:start-server 7777)'
+      "
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:7777/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - hemis-net
+
+  # Monitoring Stack (optional)
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - hemis-net
+    profiles:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana:/etc/grafana/provisioning
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=http://localhost:3000
+    networks:
+      - hemis-net
+    profiles:
+      - monitoring
+    depends_on:
+      - prometheus
+
+  # Plugin Development Container
+  plugin-dev:
+    image: sbcl:latest
+    working_dir: /app
+    volumes:
+      - ../../:/app
+      - quicklisp-cache:/root/quicklisp
+    environment:
+      - HEMIS_ENV=plugin-development
+    command: >
+      sh -c "
+        echo 'Plugin development environment ready' &&
+        sbcl --eval '(require :asdf)' \
+             --eval '(asdf:load-system :hemis-v2)' \
+             --eval '(in-package :hemis-v2/plugins)'
+      "
+    networks:
+      - hemis-net
+    profiles:
+      - dev
+
+volumes:
+  quicklisp-cache:
+    driver: local
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local
+
+networks:
+  hemis-net:
+    driver: bridge
