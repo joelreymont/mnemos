@@ -39,14 +39,131 @@ Hemis is now production-ready with:
 - ✅ Performance optimization (caching, pooling, benchmarking)
 - ✅ Security hardening (input validation, rate limiting, path protection)
 - ✅ Complete deployment infrastructure (scripts, systemd, Docker)
+- ✅ **NEW:** Pre-commit hooks & automated code quality
+- ✅ **NEW:** Comprehensive integration & E2E testing
+- ✅ **NEW:** Production monitoring & telemetry system
+- ✅ **NEW:** Automated release management & versioning
+- ✅ **NEW:** Extensible plugin architecture
+- ✅ **NEW:** GitHub Actions CI/CD pipelines
 
 **Statistics:**
-- 125+ files, 15,400+ lines of code
+- 155+ files, 19,000+ lines of code
 - 295/295 tests passing (172 backend + 123 UI) across 13 test suites
 - 11 packages, 18+ tools
 - Full deployment and testing documentation
+- 3 example plugins, 30+ automation scripts
+- Complete CI/CD pipeline with GitHub Actions
 
 See [TESTING.md](./TESTING.md) for comprehensive testing guide, [DEPLOYMENT.md](./deployment/DEPLOYMENT.md) for deployment instructions, and [SESSION-STATE.md](./SESSION-STATE.md) for detailed development history.
+
+## 🚀 New Production Features
+
+### Pre-commit Hooks & Code Quality
+Automated quality enforcement with 5-stage validation:
+- Lisp compilation checking
+- TypeScript linting with auto-fix
+- Type checking (tsc)
+- Format validation (Prettier)
+- Conventional commits enforcement
+
+**Setup:** `cd packages/ui-v2 && npm install` (auto-installs hooks)
+**Manual:** `./scripts/setup-hooks.sh`
+
+### Integration & E2E Testing
+Comprehensive test coverage for production confidence:
+- **10 API integration tests**: health, CRUD, search, rate limiting, caching, backup
+- **E2E workflow tests**: Full backend + frontend validation
+- **Separate test environment**: Isolated port (7778) for testing
+
+**Run tests:**
+```bash
+# Integration tests
+cd packages/backend-v2
+sbcl --eval "(asdf:test-system :hemis-v2/integration-tests)"
+
+# E2E tests
+./tests/integration/e2e-tests.sh
+```
+
+### Monitoring & Telemetry
+Production observability with real-time metrics:
+- **Metric types**: Counter, gauge, timing with labels
+- **Health checks**: Database, cache, memory status
+- **Performance tracking**: Request timing, API latency
+- **Thread-safe**: Concurrent metric collection
+- **Auto-retention**: Automatic cleanup of old metrics
+
+**Usage:**
+```lisp
+(hemis-v2/monitoring:record-metric "api.requests" 1 :type :counter)
+(hemis-v2/monitoring:with-timing ("db.query") ...)
+(hemis-v2/monitoring:get-health-status)
+```
+
+### Release Automation
+One-command versioned releases with full automation:
+- **Semantic versioning**: major/minor/patch releases
+- **Changelog generation**: From conventional commits
+- **Version bumping**: Across all files (.asd, package.json, VERSION)
+- **Git tagging**: Automatic tag creation
+- **GitHub releases**: Optional GitHub release creation
+
+**Quick release:**
+```bash
+./scripts/quick-release.sh  # Interactive mode
+
+# Or direct
+./scripts/release.sh patch  # 0.1.0 → 0.1.1
+./scripts/release.sh minor  # 0.1.0 → 0.2.0
+./scripts/release.sh major  # 0.1.0 → 1.0.0
+
+# Dry run
+DRY_RUN=1 ./scripts/release.sh patch
+```
+
+### Plugin System
+Extensible architecture for custom functionality:
+- **12 predefined hooks**: note/AST/tag/server events
+- **Command system**: Custom actions via API
+- **3 example plugins**: logger, formatter, auto-tagging
+- **Developer API**: Logging, storage, config helpers
+- **Thread-safe**: Concurrent plugin execution
+
+**Load a plugin:**
+```lisp
+(hemis-v2/plugins:load-plugin-from-file "plugins/example-logger.lisp")
+(hemis-v2/plugins:enable-plugin 'example-logger)
+(hemis-v2/plugins:execute-command "logger:stats")
+```
+
+**Create a plugin:**
+```lisp
+(hemis-v2/plugins:create-plugin-template "my-plugin" "plugins/")
+```
+
+**Via API:**
+```bash
+# List plugins
+curl -X POST http://localhost:7777/api/v1 \
+  -d '{"jsonrpc":"2.0","method":"plugins.list","id":1}'
+
+# Execute command
+curl -X POST http://localhost:7777/api/v1 \
+  -d '{"jsonrpc":"2.0","method":"plugins.execute","params":{"command":"logger:stats"},"id":1}'
+```
+
+### CI/CD Pipeline
+Automated testing and deployment with GitHub Actions:
+- **Parallel execution**: Lint, test, build jobs
+- **Multi-platform**: Linux + macOS builds
+- **Quality checks**: Conventional commits, code size, security
+- **Automated releases**: Tag-triggered with changelog
+- **Artifact generation**: Backend binaries + frontend dist
+
+**Workflows:**
+- **CI** (`.github/workflows/ci.yml`): Runs on push/PR
+- **Release** (`.github/workflows/release.yml`): Runs on tag push
+- **PR** (`.github/workflows/pr.yml`): Validates pull requests
 
 ## 📖 Documentation Quick Reference
 
