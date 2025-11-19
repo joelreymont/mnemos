@@ -41,7 +41,8 @@
                   :serial t
                   :components
                   ((:file "hot-reload")
-                   (:file "api-docs")))
+                   (:file "api-docs")
+                   (:file "doc-generator")))
                  (:module "backup"
                   :serial t
                   :components
