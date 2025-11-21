@@ -133,10 +133,10 @@
 
 (defun wk-webview-url (webview)
   "Get the current URL"
-  (let ((url (@ webview :URL)))
+  (let ((url (objc-msg-send-0 webview (objc-sel "URL") id)))
     (if (cffi:null-pointer-p url)
         nil
-        (nsstring-to-lisp-string (@ url :absoluteString)))))
+        (nsstring-to-lisp-string (@ url "absoluteString")))))
 
 ;;; Helper to create a configured webview
 (defun create-webview (frame &key (enable-dev-tools nil))

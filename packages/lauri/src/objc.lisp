@@ -41,30 +41,35 @@
   "Create a selector from a string"
   `(sel-register-name ,name))
 
-;;; objc_msgSend wrappers for different arities
-(defun objc-msg-send-0 (object selector return-type)
+;;; objc_msgSend wrappers as macros (foreign-funcall needs compile-time types)
+(defmacro objc-msg-send-0 (object selector return-type)
   "Send message with no arguments"
-  (cffi:foreign-funcall "objc_msgSend" id object sel selector return-type))
+  `(cffi:foreign-funcall "objc_msgSend" id ,object sel ,selector ,return-type))
 
-(defun objc-msg-send-1 (object selector arg1-type arg1 return-type)
+(defmacro objc-msg-send-1 (object selector arg1-type arg1 return-type)
   "Send message with one argument"
-  (cffi:foreign-funcall "objc_msgSend" id object sel selector arg1-type arg1 return-type))
+  `(cffi:foreign-funcall "objc_msgSend" id ,object sel ,selector ,arg1-type ,arg1 ,return-type))
 
-(defun objc-msg-send-2 (object selector arg1-type arg1 arg2-type arg2 return-type)
+(defmacro objc-msg-send-2 (object selector arg1-type arg1 arg2-type arg2 return-type)
   "Send message with two arguments"
-  (cffi:foreign-funcall "objc_msgSend" id object sel selector arg1-type arg1 arg2-type arg2 return-type))
+  `(cffi:foreign-funcall "objc_msgSend" id ,object sel ,selector ,arg1-type ,arg1 ,arg2-type ,arg2 ,return-type))
 
-(defun objc-msg-send-3 (object selector arg1-type arg1 arg2-type arg2 arg3-type arg3 return-type)
+(defmacro objc-msg-send-3 (object selector arg1-type arg1 arg2-type arg2 arg3-type arg3 return-type)
   "Send message with three arguments"
-  (cffi:foreign-funcall "objc_msgSend" id object sel selector arg1-type arg1 arg2-type arg2 arg3-type arg3 return-type))
+  `(cffi:foreign-funcall "objc_msgSend" id ,object sel ,selector ,arg1-type ,arg1 ,arg2-type ,arg2 ,arg3-type ,arg3 ,return-type))
+
+(defmacro objc-msg-send-4 (object selector arg1-type arg1 arg2-type arg2 arg3-type arg3 arg4-type arg4 return-type)
+  "Send message with four arguments"
+  `(cffi:foreign-funcall "objc_msgSend" id ,object sel ,selector ,arg1-type ,arg1 ,arg2-type ,arg2 ,arg3-type ,arg3 ,arg4-type ,arg4 ,return-type))
 
 ;;; Convenience wrapper that auto-determines arity
 (defmacro @ (object selector &rest args)
   "Convenient syntax for Objective-C message sends
    Examples:
-   (@ window :close)                    ; no args, returns id
-   (@ window :setTitle: title)          ; one id arg, returns id
-   (@ window :setTitle: :pointer title id) ; one arg with explicit types"
+   (@ window :close)                          ; no args, returns id
+   (@ window :setTitle: title)                ; one id arg, returns id
+   (@ window :setTitle: :pointer title id)    ; one arg with explicit types
+   (@ class :method: :int 42 :float 3.14 id)  ; two args with explicit types"
   (let ((sel-name (if (keywordp selector)
                       (string-downcase (symbol-name selector))
                       selector)))
@@ -72,20 +77,29 @@
       ;; No arguments - return id
       ((null args)
        `(objc-msg-send-0 ,object (objc-sel ,sel-name) id))
-      ;; Two args: explicit type and return type
-      ((= (length args) 2)
-       `(objc-msg-send-1 ,object (objc-sel ,sel-name) ,@args))
       ;; One arg: assume id type for arg and return
       ((= (length args) 1)
        `(objc-msg-send-1 ,object (objc-sel ,sel-name) id ,(first args) id))
+      ;; Two args: explicit type and return type
+      ((= (length args) 2)
+       `(objc-msg-send-1 ,object (objc-sel ,sel-name) ,@args))
+      ;; Three args: type, value, return-type
+      ((= (length args) 3)
+       `(objc-msg-send-1 ,object (objc-sel ,sel-name) ,@args))
       ;; Four args: two explicit type pairs
       ((= (length args) 4)
+       `(objc-msg-send-2 ,object (objc-sel ,sel-name) ,@args))
+      ;; Five args: type1, val1, type2, val2, return
+      ((= (length args) 5)
        `(objc-msg-send-2 ,object (objc-sel ,sel-name) ,@args))
       ;; Six args: three explicit type pairs
       ((= (length args) 6)
        `(objc-msg-send-3 ,object (objc-sel ,sel-name) ,@args))
+      ;; Eight args: four explicit type pairs
+      ((= (length args) 8)
+       `(objc-msg-send-4 ,object (objc-sel ,sel-name) ,@args))
       (t
-       (error "Unsupported number of arguments to @: ~A (should be 0, 1, 2, 4, or 6)" (length args))))))
+       (error "Unsupported number of arguments to @: ~A (should be 0-8)" (length args))))))
 
 ;;; Autorelease pool management
 (defvar *autorelease-pool* nil)
@@ -106,7 +120,7 @@
 
 (defun nsstring-to-lisp-string (nsstring)
   "Convert NSString to Lisp string"
-  (let ((utf8-ptr (@ nsstring "UTF8String" :pointer)))
+  (let ((utf8-ptr (objc-msg-send-0 nsstring (objc-sel "UTF8String") :pointer)))
     (unless (cffi:null-pointer-p utf8-ptr)
       (cffi:foreign-string-to-lisp utf8-ptr))))
 

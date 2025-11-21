@@ -20,19 +20,19 @@
 (defun ns-url-from-string (url-string)
   "Create NSURL from string"
   (@ (objc-class "NSURL")
-     :URLWithString:
+     "URLWithString:"
      (lisp-string-to-nsstring url-string)))
 
 (defun ns-url-file-url-with-path (path)
   "Create file:// NSURL from path"
   (@ (objc-class "NSURL")
-     :fileURLWithPath:
+     "fileURLWithPath:"
      (lisp-string-to-nsstring path)))
 
 ;;; NSString utilities
 (defun nsstring= (ns1 ns2)
   "Compare two NSStrings for equality"
-  (not (cffi:null-pointer-p (@ ns1 :isEqualToString: ns2))))
+  (not (cffi:null-pointer-p (@ ns1 "isEqualToString:" ns2))))
 
 ;;; NSRect, NSPoint, NSSize structures
 (cffi:defcstruct ns-point
@@ -47,16 +47,16 @@
   (origin (:struct ns-point))
   (size (:struct ns-size)))
 
-(defun make-ns-rect (x y width height)
+(defun make-ns-rect (x-val y-val width-val height-val)
   "Create an NSRect structure"
   (cffi:with-foreign-object (rect '(:struct ns-rect))
     (cffi:with-foreign-slots ((origin size) rect (:struct ns-rect))
       (cffi:with-foreign-slots ((x y) origin (:struct ns-point))
-        (setf x (coerce x 'double-float)
-              y (coerce y 'double-float)))
+        (setf x (coerce x-val 'double-float)
+              y (coerce y-val 'double-float)))
       (cffi:with-foreign-slots ((width height) size (:struct ns-size))
-        (setf width (coerce width 'double-float)
-              height (coerce height 'double-float))))
+        (setf width (coerce width-val 'double-float)
+              height (coerce height-val 'double-float))))
     rect))
 
 ;;; NSNotificationCenter - for observing events
@@ -66,11 +66,10 @@
 
 (defun ns-notification-center-add-observer (center observer selector name object)
   "Add an observer for a notification"
-  (@ center
-     :addObserver:observer
-     :selector:selector
-     :name:name
-     :object:object))
+  ;; This would require objc-msg-send-4 with proper types
+  ;; For now, this is a placeholder - rarely used in basic apps
+  (declare (ignore center observer selector name object))
+  (error "ns-notification-center-add-observer not yet implemented"))
 
 ;;; FileManager - for file operations
 (defun ns-file-manager-default ()
@@ -81,4 +80,5 @@
   "Check if a file exists"
   (let ((file-manager (ns-file-manager-default))
         (ns-path (lisp-string-to-nsstring path)))
-    (not (zerop (@ file-manager :fileExistsAtPath: ns-path)))))
+    ;; fileExistsAtPath: returns BOOL (0/1), treat as :int
+    (not (zerop (objc-msg-send-1 file-manager (objc-sel "fileExistsAtPath:") id ns-path :int)))))
