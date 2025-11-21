@@ -26,20 +26,19 @@
 ;;; WKPreferences - webview preferences
 (defun wk-preferences-set-developer-extras-enabled (preferences enabled)
   "Enable/disable developer tools"
-  (@ preferences :setJavaScriptCanOpenWindowsAutomatically:
-     (lisp-bool-to-objc enabled)))
+  (objc-msg-send-1 preferences (objc-sel "setJavaScriptCanOpenWindowsAutomatically:")
+                   :int (lisp-bool-to-objc enabled) :void))
 
 ;;; WKUserContentController - for injecting JavaScript and handling messages
 (defun wk-user-content-controller-add-script-message-handler (controller handler name)
   "Add a message handler that JavaScript can call
    JavaScript can call: window.webkit.messageHandlers.<name>.postMessage(data)"
-  (@ controller
-     :addScriptMessageHandler:handler
-     :name:(lisp-string-to-nsstring name)))
+  (objc-msg-send-2 controller (objc-sel "addScriptMessageHandler:name:")
+                   id handler id (lisp-string-to-nsstring name) :void))
 
 (defun wk-user-content-controller-add-user-script (controller script)
   "Add a user script to inject into pages"
-  (@ controller :addUserScript: script))
+  (@ controller "addUserScript:" script))
 
 ;;; WKUserScript - JavaScript to inject
 (defun wk-user-script-alloc ()
@@ -52,10 +51,10 @@
    - source: JavaScript code as string
    - injection-time: 0 = start, 1 = end
    - for-main-frame-only: boolean"
-  (@ script
-     :initWithSource:(lisp-string-to-nsstring source)
-     :injectionTime:injection-time
-     :forMainFrameOnly:(lisp-bool-to-objc for-main-frame-only)))
+  (objc-msg-send-3 script (objc-sel "initWithSource:injectionTime:forMainFrameOnly:")
+                   id (lisp-string-to-nsstring source)
+                   :int injection-time
+                   :int (lisp-bool-to-objc for-main-frame-only) id))
 
 ;;; WKWebView - the main webview component
 (defun wk-webview-alloc ()
@@ -64,45 +63,41 @@
 
 (defun wk-webview-init-with-frame (webview frame configuration)
   "Initialize a WKWebView with frame and configuration"
-  (@ webview
-     :initWithFrame:frame
-     :configuration:configuration))
+  (objc-msg-send-2 webview (objc-sel "initWithFrame:configuration:")
+                   :pointer frame id configuration id))
 
 (defun wk-webview-load-url (webview url)
   "Load a URL in the webview
    url should be an NSURL object"
-  (cffi:with-foreign-object (request :pointer)
-    (setf (cffi:mem-ref request :pointer)
-          (@ (objc-class "NSURLRequest")
-             :requestWithURL:url))
-    (@ webview :loadRequest: (cffi:mem-ref request :pointer))))
+  (let ((request (objc-msg-send-1 (objc-class "NSURLRequest") (objc-sel "requestWithURL:")
+                                   id url id)))
+    (@ webview "loadRequest:" request)))
 
 (defun wk-webview-load-html-string (webview html-string base-url)
   "Load HTML string directly
    Parameters:
    - html-string: HTML content as Lisp string
    - base-url: NSURL for resolving relative URLs (or NULL)"
-  (@ webview
-     :loadHTMLString:(lisp-string-to-nsstring html-string)
-     :baseURL:base-url))
+  (objc-msg-send-2 webview (objc-sel "loadHTMLString:baseURL:")
+                   id (lisp-string-to-nsstring html-string)
+                   id base-url id))
 
 (defun wk-webview-load-file-url (webview url allowed-url)
   "Load a file:// URL with read access to allowed directory
    Parameters:
    - url: NSURL to the HTML file
    - allowed-url: NSURL to directory that can be read"
-  (@ webview
-     :loadFileURL:url
-     :allowingReadAccessToURL:allowed-url))
+  (objc-msg-send-2 webview (objc-sel "loadFileURL:allowingReadAccessToURL:")
+                   id url id allowed-url id))
 
 (defun wk-webview-evaluate-javascript (webview javascript completion-handler)
   "Execute JavaScript in the webview
    Parameters:
    - javascript: JavaScript code as string
    - completion-handler: callback function (can be NULL)"
-  (@ webview
-     :evaluateJavaScript:(lisp-string-to-nsstring javascript)
-     :completionHandler:completion-handler))
+  (objc-msg-send-2 webview (objc-sel "evaluateJavaScript:completionHandler:")
+                   id (lisp-string-to-nsstring javascript)
+                   :pointer completion-handler :void))
 
 (defun wk-webview-reload (webview)
   "Reload the current page"
@@ -118,11 +113,11 @@
 
 (defun wk-webview-can-go-back (webview)
   "Check if can navigate back"
-  (not (zerop (@ webview :canGoBack))))
+  (not (zerop (objc-msg-send-0 webview (objc-sel "canGoBack") :int))))
 
 (defun wk-webview-can-go-forward (webview)
   "Check if can navigate forward"
-  (not (zerop (@ webview :canGoForward))))
+  (not (zerop (objc-msg-send-0 webview (objc-sel "canGoForward") :int))))
 
 (defun wk-webview-title (webview)
   "Get the page title"

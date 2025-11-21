@@ -101,7 +101,8 @@
 (defun set-window-size (window width height)
   "Set the size of a window"
   (let ((frame (make-ns-rect 0 0 width height)))
-    (@ (window-nswindow window) :setFrame:frame :display:1)
+    (objc-msg-send-2 (window-nswindow window) (objc-sel "setFrame:display:")
+                     :pointer frame :int 1 :void)
     (setf (window-width window) width
           (window-height window) height)))
 
