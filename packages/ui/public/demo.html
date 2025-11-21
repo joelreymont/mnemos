@@ -274,46 +274,32 @@
     </div>
 
     <script>
-        // WebSocket connection (exposed on window for testing)
-        window.ws = null;
+        // HTTP connection settings
         window.requestId = 0;
-        window.pendingRequests = new Map();
+        window.apiUrl = 'http://localhost:7777/api/';
+        window.healthUrl = 'http://localhost:7777/health';
 
-        // Connect to WebSocket server
-        function connect() {
-            const host = window.location.hostname || 'localhost';
-            const port = 7777;
-            const wsUrl = `ws://${host}:${port}/ws`;
+        // Check connection via health endpoint
+        async function connect() {
+            updateStatus('Checking connection...', 'disconnected');
 
-            updateStatus('Connecting...', 'disconnected');
-
-            window.ws = new WebSocket(wsUrl);
-
-            window.ws.onopen = () => {
-                updateStatus('Connected', 'connected');
-                console.log('WebSocket connected');
-            };
-
-            window.ws.onclose = () => {
-                updateStatus('Disconnected', 'disconnected');
-                console.log('WebSocket disconnected');
-                // Attempt to reconnect after 3 seconds
-                setTimeout(connect, 3000);
-            };
-
-            window.ws.onerror = (error) => {
-                console.error('WebSocket error:', error);
-                updateStatus('Connection Error', 'disconnected');
-            };
-
-            window.ws.onmessage = (event) => {
-                try {
-                    const response = JSON.parse(event.data);
-                    handleResponse(response);
-                } catch (error) {
-                    console.error('Failed to parse response:', error);
+            try {
+                const response = await fetch(window.healthUrl);
+                if (response.ok) {
+                    updateStatus('Connected (HTTP)', 'connected');
+                    console.log('Server connected');
+                    return true;
+                } else {
+                    updateStatus('Server Error', 'disconnected');
+                    return false;
                 }
-            };
+            } catch (error) {
+                console.error('Connection error:', error);
+                updateStatus('Disconnected', 'disconnected');
+                // Attempt to reconnect after 5 seconds
+                setTimeout(connect, 5000);
+                return false;
+            }
         }
 
         // Update connection status
@@ -323,12 +309,8 @@
             indicator.className = 'status-indicator ' + state;
         }
 
-        // Send JSON-RPC request
-        function sendRequest(method, params = {}) {
-            if (!window.ws || window.ws.readyState !== WebSocket.OPEN) {
-                return Promise.reject(new Error('Not connected'));
-            }
-
+        // Send JSON-RPC request via HTTP POST
+        async function sendRequest(method, params = {}) {
             const id = ++window.requestId;
             const request = {
                 jsonrpc: '2.0',
@@ -337,31 +319,29 @@
                 params: params
             };
 
-            return new Promise((resolve, reject) => {
-                window.pendingRequests.set(id, { resolve, reject });
-                window.ws.send(JSON.stringify(request));
+            try {
+                const response = await fetch(window.apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(request)
+                });
 
-                // Timeout after 30 seconds
-                setTimeout(() => {
-                    if (window.pendingRequests.has(id)) {
-                        window.pendingRequests.delete(id);
-                        reject(new Error('Request timeout'));
-                    }
-                }, 30000);
-            });
-        }
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
 
-        // Handle JSON-RPC response
-        function handleResponse(response) {
-            const pending = window.pendingRequests.get(response.id);
-            if (!pending) return;
+                const data = await response.json();
 
-            window.pendingRequests.delete(response.id);
+                if (data.error) {
+                    throw new Error(data.error.message || 'Unknown error');
+                }
 
-            if (response.error) {
-                pending.reject(response.error);
-            } else {
-                pending.resolve(response.result);
+                return data.result;
+            } catch (error) {
+                console.error('Request error:', error);
+                throw error;
             }
         }
 

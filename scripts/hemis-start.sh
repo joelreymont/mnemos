@@ -73,10 +73,19 @@ cd "$BACKEND_DIR"
 # Start server
 if [ "$1" = "--foreground" ]; then
     log_info "Starting in foreground mode..."
-    sbcl --load "src/server/server.lisp"
+    sbcl --eval "(load \"~/quicklisp/setup.lisp\")" \
+         --eval "(asdf:load-asd \"$BACKEND_DIR/hemis.asd\")" \
+         --eval "(ql:quickload :hemis)" \
+         --eval "(hemis.server:start-server :port $HEMIS_SERVER_PORT :host \"$HEMIS_SERVER_HOST\")" \
+         --eval "(loop (sleep 1))"
 else
     log_info "Starting in background mode..."
-    nohup sbcl --load "src/server/server.lisp" > ~/.hemis/logs/hemis.log 2>&1 &
+    nohup sbcl --disable-debugger \
+         --eval "(load \"~/quicklisp/setup.lisp\")" \
+         --eval "(asdf:load-asd \"$BACKEND_DIR/hemis.asd\")" \
+         --eval "(ql:quickload :hemis)" \
+         --eval "(hemis.server:start-server :port $HEMIS_SERVER_PORT :host \"$HEMIS_SERVER_HOST\")" \
+         --eval "(loop (sleep 1))" > ~/.hemis/logs/hemis.log 2>&1 &
     echo $! > "$PID_FILE"
     log_info "Server started (PID: $(cat $PID_FILE))"
     log_info "Logs: ~/.hemis/logs/hemis.log"
