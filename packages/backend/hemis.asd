@@ -9,7 +9,10 @@
   :depends-on (:hunchentoot    ; HTTP server
                :jonathan        ; Fast JSON library
                :uiop            ; Utilities (part of ASDF)
-               :alexandria)     ; Common utilities
+               :alexandria      ; Common utilities
+               :sqlite          ; SQLite database
+               :cl-ppcre        ; Regex for parsing
+               :cl-tree-sitter) ; Tree-sitter bindings
   :serial t
   :components
   (;; Package definitions
@@ -40,6 +43,13 @@
        (:file "validation")
        (:file "environment")))
 
+     ;; Storage
+     (:module "storage"
+      :serial t
+      :components
+      ((:file "package")
+       (:file "notes-db")))
+
      ;; Indexing
      (:module "index"
       :serial t
@@ -65,6 +75,9 @@
       :components
       ((:file "package")
        (:file "handlers")
+       (:file "notes-handlers")
+       (:file "files-handlers")
+       (:file "ast-handlers")
        (:file "dispatch")
        (:file "server")))
 
@@ -73,7 +86,6 @@
       :serial t
       :components
       ((:file "package")
-       (:file "languages")
        (:file "sexp-parser")
        (:file "python-parser")
        (:file "tree-sitter")

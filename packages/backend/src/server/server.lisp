@@ -25,20 +25,36 @@
   (not (null *server*)))
 
 (defun start-server (&key (port *default-port*) (host *default-host*))
-  "Start the Hemis JSON-RPC server.
-   This is a simplified version that will be enhanced with proper HTTP server
-   (hunchentoot or similar) when dependencies are available."
+  "Start the Hemis JSON-RPC server using Hunchentoot."
   (when (server-running-p)
     (log-error "Server already running")
     (return-from start-server nil))
 
   (log-info "Starting Hemis server on ~A:~A" host port)
 
-  ;; TODO: Start actual HTTP server here
-  ;; For now, just set a flag
-  (setf *server* t)
+  ;; Initialize database
+  (hemis.storage:initialize-db)
 
-  (log-info "Server started (placeholder mode)")
+  ;; Register API handlers
+  (register-notes-handlers)
+  (register-files-handlers)
+  (register-ast-handlers)
+
+  ;; Create and start Hunchentoot acceptor
+  (setf *server* (make-instance 'hunchentoot:easy-acceptor
+                                :port port
+                                :address host
+                                :document-root nil))
+
+  ;; Define dispatch handlers
+  (setf hunchentoot:*dispatch-table*
+        (list (hunchentoot:create-prefix-dispatcher "/health" 'handle-health)
+              (hunchentoot:create-prefix-dispatcher "/api/" 'handle-api-request)))
+
+  ;; Start the acceptor
+  (hunchentoot:start *server*)
+
+  (log-info "Server started successfully on http://~A:~A" host port)
   t)
 
 (defun stop-server ()
@@ -49,20 +65,55 @@
 
   (log-info "Stopping Hemis server")
 
-  ;; TODO: Stop actual HTTP server here
-  (setf *server* nil)
+  ;; Stop Hunchentoot acceptor
+  (when *server*
+    (hunchentoot:stop *server*)
+    (setf *server* nil))
 
   (log-info "Server stopped")
   t)
 
 ;;; ----------------------------------------------------------------------------
-;;; HTTP Request Handling (Placeholder)
+;;; HTTP Request Handlers
 ;;; ----------------------------------------------------------------------------
 
-(defun handle-http-request (body)
-  "Handle an HTTP request containing a JSON-RPC payload.
-   This is a placeholder until we integrate a real HTTP server."
-  (process-request body))
+(defun add-cors-headers ()
+  "Add CORS headers to allow cross-origin requests."
+  (setf (hunchentoot:header-out "Access-Control-Allow-Origin") "*")
+  (setf (hunchentoot:header-out "Access-Control-Allow-Methods") "GET, POST, OPTIONS")
+  (setf (hunchentoot:header-out "Access-Control-Allow-Headers") "Content-Type"))
+
+(defun handle-health ()
+  "Handle health check requests."
+  (add-cors-headers)
+  (setf (hunchentoot:content-type*) "application/json")
+  (jonathan:to-json (list :|status| "ok"
+                         :|uptime| (get-universal-time)
+                         :|version| "0.1.0")))
+
+(defun handle-api-request ()
+  "Handle JSON-RPC API requests."
+  (add-cors-headers)
+  (setf (hunchentoot:content-type*) "application/json")
+
+  ;; Handle OPTIONS preflight request
+  (when (eq (hunchentoot:request-method*) :OPTIONS)
+    (return-from handle-api-request ""))
+
+  (let ((body (hunchentoot:raw-post-data :force-text t)))
+    (if body
+        (handler-case
+            (process-request body)
+          (error (e)
+            (log-error "Error processing request: ~A" e)
+            (jonathan:to-json (list :|jsonrpc| "2.0"
+                                   :|error| (list :|code| -32603
+                                                 :|message| (format nil "Internal error: ~A" e))
+                                   :|id| :null))))
+        (jonathan:to-json (list :|jsonrpc| "2.0"
+                               :|error| (list :|code| -32600
+                                             :|message| "Invalid Request")
+                               :|id| :null)))))
 
 ;;; ----------------------------------------------------------------------------
 ;;; Development/Testing Server

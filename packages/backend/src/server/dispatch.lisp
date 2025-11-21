@@ -8,37 +8,35 @@
 ;;; ----------------------------------------------------------------------------
 
 (defun parse-json-rpc-request (json-string)
-  "Parse a JSON-RPC request string.
-   Returns an alist representation.
-   TODO: Replace with proper Jonathan parsing when available."
-  ;; This is a placeholder - in real use, we'd use Jonathan
+  "Parse a JSON-RPC request string using Jonathan.
+   Returns a plist representation."
   (handler-case
-      (read-from-string json-string)
+      (jonathan:parse json-string :as :plist)
     (error (e)
       (log-error "Failed to parse JSON request: ~A" e)
       nil)))
 
 (defun validate-json-rpc-request (request)
-  "Validate a JSON-RPC request."
+  "Validate a JSON-RPC request (plist format)."
   (and request
        (listp request)
-       (string= (cdr (assoc "jsonrpc" request :test #'string=)) "2.0")
-       (assoc "method" request :test #'string=)
-       (assoc "id" request :test #'string=)))
+       (string= (getf request :|jsonrpc|) "2.0")
+       (getf request :|method|)
+       (or (getf request :|id|) (eql (getf request :|id|) 0))))
 
 ;;; ----------------------------------------------------------------------------
 ;;; Request Handling
 ;;; ----------------------------------------------------------------------------
 
 (defun handle-request (request)
-  "Handle a JSON-RPC request and return a response."
+  "Handle a JSON-RPC request and return a response (plist format)."
   (unless (validate-json-rpc-request request)
     (return-from handle-request
       (make-error-response nil -32600 "Invalid Request")))
 
-  (let* ((id (cdr (assoc "id" request :test #'string=)))
-         (method (cdr (assoc "method" request :test #'string=)))
-         (params (cdr (assoc "params" request :test #'string=)))
+  (let* ((id (getf request :|id|))
+         (method (getf request :|method|))
+         (params (getf request :|params|))
          (handler (get-handler method)))
 
     (log-info "Handling request: ~A (id: ~A)" method id)
@@ -61,10 +59,8 @@
 ;;; ----------------------------------------------------------------------------
 
 (defun encode-json-response (response)
-  "Encode a response as JSON string.
-   TODO: Replace with proper Jonathan encoding when available."
-  ;; This is a placeholder - in real use, we'd use Jonathan
-  (format nil "~S" response))
+  "Encode a response as JSON string using Jonathan."
+  (jonathan:to-json response))
 
 ;;; ----------------------------------------------------------------------------
 ;;; Request/Response Cycle

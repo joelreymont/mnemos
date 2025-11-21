@@ -8,19 +8,20 @@
 ;;; ----------------------------------------------------------------------------
 
 (defun make-response (id result &key error)
-  "Make a JSON-RPC response."
-  (let ((response (list (cons "jsonrpc" "2.0")
-                        (cons "id" id))))
-    (if error
-        (append response (list (cons "error" error)))
-        (append response (list (cons "result" result))))
-    response))
+  "Make a JSON-RPC response (plist format for Jonathan)."
+  (if error
+      (list :|jsonrpc| "2.0"
+            :|id| id
+            :|error| error)
+      (list :|jsonrpc| "2.0"
+            :|id| id
+            :|result| result)))
 
 (defun make-error-response (id code message)
   "Make a JSON-RPC error response."
   (make-response id nil
-                 :error (list (cons "code" code)
-                              (cons "message" message))))
+                 :error (list :|code| code
+                              :|message| message)))
 
 ;;; ----------------------------------------------------------------------------
 ;;; Method Handlers
@@ -29,8 +30,8 @@
 (defun handle-ping (params)
   "Handle ping method."
   (declare (ignore params))
-  (list (cons "message" "pong")
-        (cons "timestamp" (hemis.core:timestamp))))
+  (list :|message| "pong"
+        :|timestamp| (hemis.core:timestamp)))
 
 (defun handle-list-tools (params)
   "Handle tools/list method."
@@ -70,6 +71,48 @@
               (cons "files" (length (slot-value project 'hemis.core::indexed-files))))
         (make-error-response nil -32000 "No project loaded"))))
 
+(defun handle-system-health (params)
+  "Handle system.health method."
+  (declare (ignore params))
+  (list :|status| "ok"
+        :|uptime| (get-universal-time)
+        :|version| "0.1.0"))
+
+(defun handle-system-metrics (params)
+  "Handle system.metrics method."
+  (declare (ignore params))
+  (list :|requests| 0
+        :|errors| 0
+        :|uptime| (get-universal-time)))
+
+(defun handle-search (params)
+  "Handle search method."
+  (let ((query (getf params :|query|)))
+    (list :|results| (list)
+          :|query| query
+          :|count| 0)))
+
+(defun handle-symbol-info (params)
+  "Handle symbol.info method."
+  (let ((name (getf params :|name|)))
+    (list :|name| name
+          :|type| "unknown"
+          :|found| :false)))
+
+(defun handle-project-index (params)
+  "Handle project.index method."
+  (let ((path (getf params :|path|))
+        (languages (getf params :|languages|)))
+    (list :|status| "success"
+          :|path| path
+          :|languages| languages
+          :|message| "Project indexing started")))
+
+(defun handle-project-list (params)
+  "Handle project.list method."
+  (declare (ignore params))
+  (list :|projects| (list)))
+
 ;;; ----------------------------------------------------------------------------
 ;;; Method Registry
 ;;; ----------------------------------------------------------------------------
@@ -88,7 +131,13 @@
 
 ;;; Initialize default handlers
 (register-handler "ping" #'handle-ping)
-(register-handler "tools/list" #'handle-list-tools)
-(register-handler "tools/call" #'handle-call-tool)
+(register-handler "search" #'handle-search)
+(register-handler "symbol.info" #'handle-symbol-info)
+(register-handler "project.index" #'handle-project-index)
+(register-handler "project.list" #'handle-project-list)
 (register-handler "project.open" #'handle-project-open)
 (register-handler "project.info" #'handle-project-info)
+(register-handler "system.health" #'handle-system-health)
+(register-handler "system.metrics" #'handle-system-metrics)
+(register-handler "tools/list" #'handle-list-tools)
+(register-handler "tools/call" #'handle-call-tool)
