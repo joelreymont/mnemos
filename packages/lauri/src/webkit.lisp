@@ -1,0 +1,219 @@
+;;;; webkit.lisp
+;;;; WebKit framework bindings for WKWebView
+;;;;
+;;;; WKWebView is the modern macOS webview component used by Safari
+;;;; It's lightweight, fast, and fully integrated with the system
+
+(in-package :lauri)
+
+;;; WKWebViewConfiguration - configuration for webview
+(defun wk-webview-configuration-alloc ()
+  "Allocate a new WKWebViewConfiguration"
+  (@ (objc-class "WKWebViewConfiguration") :alloc))
+
+(defun wk-webview-configuration-init (config)
+  "Initialize a WKWebViewConfiguration"
+  (@ config :init))
+
+(defun wk-webview-configuration-user-content-controller (config)
+  "Get the user content controller from configuration"
+  (@ config :userContentController))
+
+(defun wk-webview-configuration-preferences (config)
+  "Get the preferences from configuration"
+  (@ config :preferences))
+
+;;; WKPreferences - webview preferences
+(defun wk-preferences-set-developer-extras-enabled (preferences enabled)
+  "Enable/disable developer tools"
+  (@ preferences :setJavaScriptCanOpenWindowsAutomatically:
+     (lisp-bool-to-objc enabled)))
+
+;;; WKUserContentController - for injecting JavaScript and handling messages
+(defun wk-user-content-controller-add-script-message-handler (controller handler name)
+  "Add a message handler that JavaScript can call
+   JavaScript can call: window.webkit.messageHandlers.<name>.postMessage(data)"
+  (@ controller
+     :addScriptMessageHandler:handler
+     :name:(lisp-string-to-nsstring name)))
+
+(defun wk-user-content-controller-add-user-script (controller script)
+  "Add a user script to inject into pages"
+  (@ controller :addUserScript: script))
+
+;;; WKUserScript - JavaScript to inject
+(defun wk-user-script-alloc ()
+  "Allocate a new WKUserScript"
+  (@ (objc-class "WKUserScript") :alloc))
+
+(defun wk-user-script-init (script source injection-time for-main-frame-only)
+  "Initialize a user script
+   Parameters:
+   - source: JavaScript code as string
+   - injection-time: 0 = start, 1 = end
+   - for-main-frame-only: boolean"
+  (@ script
+     :initWithSource:(lisp-string-to-nsstring source)
+     :injectionTime:injection-time
+     :forMainFrameOnly:(lisp-bool-to-objc for-main-frame-only)))
+
+;;; WKWebView - the main webview component
+(defun wk-webview-alloc ()
+  "Allocate a new WKWebView"
+  (@ (objc-class "WKWebView") :alloc))
+
+(defun wk-webview-init-with-frame (webview frame configuration)
+  "Initialize a WKWebView with frame and configuration"
+  (@ webview
+     :initWithFrame:frame
+     :configuration:configuration))
+
+(defun wk-webview-load-url (webview url)
+  "Load a URL in the webview
+   url should be an NSURL object"
+  (cffi:with-foreign-object (request :pointer)
+    (setf (cffi:mem-ref request :pointer)
+          (@ (objc-class "NSURLRequest")
+             :requestWithURL:url))
+    (@ webview :loadRequest: (cffi:mem-ref request :pointer))))
+
+(defun wk-webview-load-html-string (webview html-string base-url)
+  "Load HTML string directly
+   Parameters:
+   - html-string: HTML content as Lisp string
+   - base-url: NSURL for resolving relative URLs (or NULL)"
+  (@ webview
+     :loadHTMLString:(lisp-string-to-nsstring html-string)
+     :baseURL:base-url))
+
+(defun wk-webview-load-file-url (webview url allowed-url)
+  "Load a file:// URL with read access to allowed directory
+   Parameters:
+   - url: NSURL to the HTML file
+   - allowed-url: NSURL to directory that can be read"
+  (@ webview
+     :loadFileURL:url
+     :allowingReadAccessToURL:allowed-url))
+
+(defun wk-webview-evaluate-javascript (webview javascript completion-handler)
+  "Execute JavaScript in the webview
+   Parameters:
+   - javascript: JavaScript code as string
+   - completion-handler: callback function (can be NULL)"
+  (@ webview
+     :evaluateJavaScript:(lisp-string-to-nsstring javascript)
+     :completionHandler:completion-handler))
+
+(defun wk-webview-reload (webview)
+  "Reload the current page"
+  (@ webview :reload))
+
+(defun wk-webview-go-back (webview)
+  "Navigate back"
+  (@ webview :goBack))
+
+(defun wk-webview-go-forward (webview)
+  "Navigate forward"
+  (@ webview :goForward))
+
+(defun wk-webview-can-go-back (webview)
+  "Check if can navigate back"
+  (not (zerop (@ webview :canGoBack))))
+
+(defun wk-webview-can-go-forward (webview)
+  "Check if can navigate forward"
+  (not (zerop (@ webview :canGoForward))))
+
+(defun wk-webview-title (webview)
+  "Get the page title"
+  (let ((title (@ webview :title)))
+    (if (cffi:null-pointer-p title)
+        nil
+        (nsstring-to-lisp-string title))))
+
+(defun wk-webview-url (webview)
+  "Get the current URL"
+  (let ((url (@ webview :URL)))
+    (if (cffi:null-pointer-p url)
+        nil
+        (nsstring-to-lisp-string (@ url :absoluteString)))))
+
+;;; Helper to create a configured webview
+(defun create-webview (frame &key (enable-dev-tools nil))
+  "Create a fully configured WKWebView
+   Returns the webview instance"
+  (let* ((config (wk-webview-configuration-alloc))
+         (webview (wk-webview-alloc)))
+    ;; Initialize configuration
+    (wk-webview-configuration-init config)
+
+    ;; Enable developer tools if requested
+    (when enable-dev-tools
+      (let ((prefs (wk-webview-configuration-preferences config)))
+        (wk-preferences-set-developer-extras-enabled prefs t)))
+
+    ;; Initialize webview with configuration
+    (wk-webview-init-with-frame webview frame config)
+
+    webview))
+
+;;; JavaScript injection helpers
+(defun inject-bridge-script (webview bridge-name)
+  "Inject the Lauri bridge JavaScript into the webview
+   This creates window.__LAURI__ for communication"
+  (let ((script-source (format nil "
+// Lauri Bridge - Injected by Lauri runtime
+(function() {
+  window.__LAURI__ = {
+    invoke: function(command, args) {
+      return new Promise((resolve, reject) => {
+        const id = Math.random().toString(36).substring(7);
+
+        // Store promise handlers
+        if (!window.__LAURI_PENDING__) {
+          window.__LAURI_PENDING__ = {};
+        }
+        window.__LAURI_PENDING__[id] = { resolve, reject };
+
+        // Send to Lisp backend
+        try {
+          window.webkit.messageHandlers.~A.postMessage({
+            id: id,
+            command: command,
+            args: args || {}
+          });
+        } catch (error) {
+          reject(error);
+          delete window.__LAURI_PENDING__[id];
+        }
+      });
+    },
+
+    // Called from Lisp to resolve promises
+    _resolvePromise: function(id, result) {
+      if (window.__LAURI_PENDING__ && window.__LAURI_PENDING__[id]) {
+        window.__LAURI_PENDING__[id].resolve(result);
+        delete window.__LAURI_PENDING__[id];
+      }
+    },
+
+    // Called from Lisp to reject promises
+    _rejectPromise: function(id, error) {
+      if (window.__LAURI_PENDING__ && window.__LAURI_PENDING__[id]) {
+        window.__LAURI_PENDING__[id].reject(error);
+        delete window.__LAURI_PENDING__[id];
+      }
+    }
+  };
+
+  console.log('[Lauri] Bridge initialized');
+})();
+" bridge-name)))
+
+    (let* ((script (wk-user-script-alloc))
+           (config (@ webview :configuration))
+           (controller (wk-webview-configuration-user-content-controller config)))
+      ;; Initialize script to inject at document start
+      (wk-user-script-init script script-source 0 t)
+      ;; Add to content controller
+      (wk-user-content-controller-add-user-script controller script))))

@@ -1,0 +1,125 @@
+;;;; objc.lisp
+;;;; Objective-C runtime bindings for calling macOS APIs from Lisp
+;;;;
+;;;; This provides low-level access to the Objective-C runtime,
+;;;; allowing us to call NSApplication, NSWindow, WKWebView, etc.
+
+(in-package :lauri)
+
+;;; Load Objective-C runtime library
+(cffi:define-foreign-library libobjc
+  (t (:default "libobjc")))
+
+(cffi:use-foreign-library libobjc)
+
+;;; Objective-C types
+(cffi:defctype id :pointer)
+(cffi:defctype sel :pointer)
+(cffi:defctype objc-class :pointer)
+(cffi:defctype objc-ivar :pointer)
+(cffi:defctype objc-method :pointer)
+
+;;; Core Objective-C runtime functions
+(cffi:defcfun ("objc_getClass" objc-get-class) objc-class
+  (name :string))
+
+(cffi:defcfun ("sel_registerName" sel-register-name) sel
+  (name :string))
+
+(cffi:defcfun ("class_addMethod" class-add-method) :boolean
+  (cls objc-class)
+  (name sel)
+  (imp :pointer)
+  (types :string))
+
+;;; Helper macros for cleaner Objective-C calls
+(defmacro objc-class (name)
+  "Get an Objective-C class by name"
+  `(objc-get-class ,name))
+
+(defmacro objc-sel (name)
+  "Create a selector from a string"
+  `(sel-register-name ,name))
+
+;;; objc_msgSend wrappers for different arities
+(defun objc-msg-send-0 (object selector return-type)
+  "Send message with no arguments"
+  (cffi:foreign-funcall "objc_msgSend" id object sel selector return-type))
+
+(defun objc-msg-send-1 (object selector arg1-type arg1 return-type)
+  "Send message with one argument"
+  (cffi:foreign-funcall "objc_msgSend" id object sel selector arg1-type arg1 return-type))
+
+(defun objc-msg-send-2 (object selector arg1-type arg1 arg2-type arg2 return-type)
+  "Send message with two arguments"
+  (cffi:foreign-funcall "objc_msgSend" id object sel selector arg1-type arg1 arg2-type arg2 return-type))
+
+(defun objc-msg-send-3 (object selector arg1-type arg1 arg2-type arg2 arg3-type arg3 return-type)
+  "Send message with three arguments"
+  (cffi:foreign-funcall "objc_msgSend" id object sel selector arg1-type arg1 arg2-type arg2 arg3-type arg3 return-type))
+
+;;; Convenience wrapper that auto-determines arity
+(defmacro @ (object selector &rest args)
+  "Convenient syntax for Objective-C message sends
+   Examples:
+   (@ window :close)                    ; no args, returns id
+   (@ window :setTitle: title)          ; one id arg, returns id
+   (@ window :setTitle: :pointer title id) ; one arg with explicit types"
+  (let ((sel-name (if (keywordp selector)
+                      (string-downcase (symbol-name selector))
+                      selector)))
+    (cond
+      ;; No arguments - return id
+      ((null args)
+       `(objc-msg-send-0 ,object (objc-sel ,sel-name) id))
+      ;; Two args: explicit type and return type
+      ((= (length args) 2)
+       `(objc-msg-send-1 ,object (objc-sel ,sel-name) ,@args))
+      ;; One arg: assume id type for arg and return
+      ((= (length args) 1)
+       `(objc-msg-send-1 ,object (objc-sel ,sel-name) id ,(first args) id))
+      ;; Four args: two explicit type pairs
+      ((= (length args) 4)
+       `(objc-msg-send-2 ,object (objc-sel ,sel-name) ,@args))
+      ;; Six args: three explicit type pairs
+      ((= (length args) 6)
+       `(objc-msg-send-3 ,object (objc-sel ,sel-name) ,@args))
+      (t
+       (error "Unsupported number of arguments to @: ~A (should be 0, 1, 2, 4, or 6)" (length args))))))
+
+;;; Autorelease pool management
+(defvar *autorelease-pool* nil)
+
+(defmacro with-autorelease-pool (&body body)
+  "Execute body within an autorelease pool"
+  `(let ((*autorelease-pool* (@ (objc-class "NSAutoreleasePool") :alloc)))
+     (@ *autorelease-pool* :init)
+     (unwind-protect
+          (progn ,@body)
+       (@ *autorelease-pool* :release))))
+
+;;; Common conversions
+(defun lisp-string-to-nsstring (string)
+  "Convert a Lisp string to NSString"
+  (cffi:with-foreign-string (c-string string)
+    (@ (objc-class "NSString") "stringWithUTF8String:" :pointer c-string id)))
+
+(defun nsstring-to-lisp-string (nsstring)
+  "Convert NSString to Lisp string"
+  (let ((utf8-ptr (@ nsstring "UTF8String" :pointer)))
+    (unless (cffi:null-pointer-p utf8-ptr)
+      (cffi:foreign-string-to-lisp utf8-ptr))))
+
+(defun lisp-bool-to-objc (value)
+  "Convert Lisp boolean to Objective-C BOOL"
+  (if value 1 0))
+
+;;; NSLog function (C function, not Objective-C method)
+(cffi:defcfun ("NSLog" %ns-log) :void
+  (format :pointer)
+  &rest)
+
+(defun objc-log (format-string &rest args)
+  "Log to NSLog (appears in Console.app)"
+  (let ((message (apply #'format nil format-string args)))
+    (%ns-log (lisp-string-to-nsstring message))))

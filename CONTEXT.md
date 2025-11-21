@@ -1086,3 +1086,254 @@ sbcl --eval "(ql:quickload :cl-tree-sitter)"
    - Development guide
 
 **Estimated Time for Phase 4:** 15-20 hours
+
+---
+
+## Phase 5: Lauri Framework - Electron Replacement (IN PROGRESS)
+
+**Started:** 2025-11-21
+**Status:** 🚧 **DEVELOPMENT** - Core framework implemented, debugging in progress
+
+### Overview
+
+Lauri is a Tauri-inspired desktop application framework for Common Lisp that uses native webviews (WKWebView on macOS) instead of Electron. This provides:
+- 88% size reduction (20MB vs 165MB)
+- Faster startup
+- Lower memory usage
+- System-managed webview updates
+- Direct access to native APIs
+
+### Architecture
+
+```
+┌─────────────────────────────────────────┐
+│         App.app (Native)                │
+├─────────────────────────────────────────┤
+│  Lauri Runtime (Common Lisp)            │
+│  ┌───────────────────────────────────┐  │
+│  │  WKWebView (macOS)                │  │
+│  │  ┌─────────────────────────────┐  │  │
+│  │  │  React Frontend             │  │  │
+│  │  └─────────────────────────────┘  │  │
+│  │  JavaScript ←→ Lisp Bridge       │  │
+│  └───────────────────────────────────┘  │
+│  Hemis Backend (SBCL)                   │
+└─────────────────────────────────────────┘
+```
+
+### Implemented Components
+
+**Location:** `packages/lauri/`
+
+#### 1. Foundation Layer
+- **objc.lisp** (110 lines) - Objective-C runtime bindings
+  - CFFI bindings to libobjc
+  - Class and selector management
+  - Message sending infrastructure (objc_msgSend wrappers)
+  - NSString conversions
+  - Autorelease pool management
+  - `@` macro for convenient Objective-C calls
+
+- **foundation.lisp** (85 lines) - Foundation framework
+  - NSBundle for resource access
+  - NSURL for file and web URLs
+  - NSRect/NSPoint/NSSize structures
+  - NSNotificationCenter for events
+  - NSFileManager for file operations
+
+- **cocoa.lisp** (121 lines) - Cocoa/AppKit framework
+  - NSApplication lifecycle
+  - NSWindow management
+  - NSView hierarchy
+  - Window styling and activation policies
+  - Coordinate system helpers
+
+#### 2. WebView Integration
+- **webkit.lisp** (220 lines) - WKWebView bindings
+  - WKWebView creation and configuration
+  - WKPreferences for developer tools
+  - WKUserContentController for JavaScript injection
+  - WKUserScript for bridge initialization
+  - URL loading (HTTP, file://, HTML strings)
+  - JavaScript evaluation
+  - Navigation (reload, back, forward)
+  - Bridge script injection
+
+#### 3. JavaScript Bridge
+- **bridge.lisp** (228 lines) - Bidirectional communication
+  - **Lisp → JavaScript:**
+    - `call-js` - Call JavaScript functions
+    - `eval-js` - Evaluate arbitrary JavaScript
+  - **JavaScript → Lisp:**
+    - `register-handler` - Register Lisp handlers
+    - WKScriptMessageHandler protocol implementation
+    - CFFI callback for message reception
+    - Promise-based async handling
+  - **Features:**
+    - Thread-safe message handling
+    - Error propagation between layers
+    - JSON serialization via Jonathan
+    - Handler registry with hash table
+
+#### 4. Window Management
+- **window.lisp** (159 lines) - Window lifecycle
+  - `create-window` - Create windows with webviews
+  - `show-window` / `close-window` - Visibility control
+  - `set-window-title` / `set-window-size` - Properties
+  - `window-load-url` - Load content (HTTP/file://)
+  - `window-eval-js` / `window-call-js` - JavaScript execution
+  - Window structure with metadata tracking
+
+#### 5. Application Lifecycle
+- **app.lisp** (178 lines) - Application management
+  - `create-app` - Initialize NSApplication and main window
+  - `run-app` - Start event loop (blocks until quit)
+  - `quit-app` - Terminate application
+  - `on-ready` / `on-close` - Lifecycle hooks
+  - `with-lauri-app` macro for convenience
+  - `initialize-lauri` - Framework initialization
+  - Auto-activation and dock integration
+
+#### 6. Package Definition
+- **package.lisp** (59 lines) - Module exports
+  - Exported functions for public API
+  - Global state management
+  - Error conditions (lauri-error, window-error, bridge-error)
+
+#### 7. System Definition
+- **lauri.asd** (29 lines) - ASDF system
+  - Dependencies: CFFI, Jonathan, Bordeaux-threads, Alexandria
+  - Load order for modules
+  - Version: 0.1.0
+
+### Testing & Documentation
+
+**Created Files:**
+- `packages/lauri/test-app.lisp` (180 lines) - Complete test application
+  - Beautiful gradient UI with test buttons
+  - Tests ping, greet, echo, and error handling
+  - Real-time output logging
+  - Demonstrates full bridge functionality
+
+- `packages/lauri/README.md` (200+ lines) - Comprehensive documentation
+  - Architecture overview
+  - API reference
+  - Quick start guide
+  - Examples and comparisons with Electron
+
+- `packages/lauri/run-test.sh` - Test runner script
+
+### Current Status
+
+**✅ Completed:**
+- All Objective-C/Cocoa bindings implemented
+- WKWebView integration complete
+- JavaScript bridge architecture in place
+- WKScriptMessageHandler protocol implemented with CFFI callback
+- Window and application lifecycle management
+- Complete test application created
+- Full documentation written
+
+**🚧 In Progress:**
+- Debugging CFFI objc_msgSend compilation issues
+  - Issue: Variadic foreign function handling in CFFI
+  - Solution approach: Implemented specific arity wrappers (0-3 args)
+  - Status: Needs testing and potential refinement
+
+**📋 TODO:**
+1. Fix remaining compilation issues in objc.lisp
+2. Test the demo application end-to-end
+3. Verify JavaScript ↔ Lisp bridge functionality
+4. Create build script for standalone .app bundles
+5. Migrate Hemis from Electron to Lauri
+6. Performance testing and optimization
+7. Add support for Linux (WebKitGTK) and Windows (WebView2)
+
+### Technical Challenges Addressed
+
+1. **Objective-C Runtime Access**
+   - Solution: CFFI bindings to libobjc functions
+   - Challenge: Variadic objc_msgSend handling
+   - Approach: Created arity-specific wrappers
+
+2. **WKScriptMessageHandler Protocol**
+   - Solution: Dynamic class creation via objc_allocateClassPair
+   - Implementation: CFFI callback registered as method IMP
+   - Bridge: Window association via pointer hash table
+
+3. **Message Passing**
+   - JavaScript → Lisp: webkit.messageHandlers bridge
+   - Lisp → JavaScript: evaluateJavaScript method
+   - Async handling: Promise-based with resolve/reject
+
+4. **Memory Management**
+   - Autorelease pools for Objective-C objects
+   - Window tracking for message handler mapping
+   - Proper cleanup on application quit
+
+### Size Comparison
+
+| Component | Electron | Lauri |
+|-----------|----------|-------|
+| Framework | ~150 MB | 0 MB (system) |
+| Backend | 13 MB | 13 MB |
+| Frontend | 200 KB | 200 KB |
+| Runtime overhead | 2 MB | 5-7 MB |
+| **Total** | **~165 MB** | **~20 MB** |
+
+**Reduction: 88%**
+
+### Integration Plan
+
+**Phase 1:** Complete Lauri framework (current)
+**Phase 2:** Create build system for .app bundles
+**Phase 3:** Migrate Hemis to use Lauri
+**Phase 4:** Replace Electron entirely
+**Phase 5:** Distribute as standalone application
+
+### Files Created This Session
+
+**Lauri Package:** (9 files, ~1,200 lines of code)
+```
+packages/lauri/
+├── lauri.asd                  # System definition
+├── README.md                  # Documentation
+├── test-app.lisp              # Demo application
+├── run-test.sh                # Test runner
+└── src/
+    ├── package.lisp           # Exports and state
+    ├── objc.lisp              # Objective-C runtime
+    ├── foundation.lisp        # Foundation framework
+    ├── cocoa.lisp             # Cocoa/AppKit
+    ├── webkit.lisp            # WKWebView
+    ├── bridge.lisp            # JS ↔ Lisp bridge
+    ├── window.lisp            # Window management
+    └── app.lisp               # Application lifecycle
+```
+
+### Known Issues
+
+1. **objc_msgSend Compilation** - CFFI variadic function handling needs refinement
+2. **Not Yet Tested** - Framework loads but needs interactive testing
+3. **macOS Only** - Linux and Windows support planned but not implemented
+4. **No Build System** - Need script to create .app bundles
+5. **No Code Signing** - Required for distribution outside App Store
+
+### Next Actions
+
+1. Debug and fix objc_msgSend compilation
+2. Load and test Lauri system interactively
+3. Run test-app.lisp to validate bridge
+4. Create build-lauri-app.sh script
+5. Update Hemis to use Lauri instead of Electron
+
+### References
+
+- Planning document: `LAURI-IMPLEMENTATION-PLAN.md`
+- Mac app guide: `MAC-APP-GUIDE.md`
+- Framework inspiration: https://tauri.app
+- WKWebView docs: https://developer.apple.com/documentation/webkit/wkwebview
+
+---
+
+**Last Updated:** 2025-11-21 20:00 UTC

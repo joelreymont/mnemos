@@ -1,0 +1,177 @@
+;;;; app.lisp
+;;;; Application lifecycle management for Lauri
+
+(in-package :lauri)
+
+;;; Application structure
+(defstruct app
+  nsapp             ; NSApplication instance
+  windows           ; List of windows
+  name              ; Application name
+  ready             ; Ready flag
+  delegate)         ; Application delegate
+
+;;; Application lifecycle hooks
+(defun on-ready (function)
+  "Register a function to be called when the app is ready"
+  (push function *ready-hooks*))
+
+(defun on-close (function)
+  "Register a function to be called when the app is closing"
+  (push function *close-hooks*))
+
+;;; Create and configure application
+(defun create-app (&key (name "Lauri App")
+                       window-title
+                       (width 1200)
+                       (height 800)
+                       (url "about:blank")
+                       (enable-dev-tools t))
+  "Create a Lauri application
+   This initializes the NSApplication and creates the main window
+   Returns the app structure"
+  (format t "[Lauri] ========================================~%")
+  (format t "[Lauri] Creating Lauri application: ~A~%" name)
+  (format t "[Lauri] ========================================~%")
+
+  (with-autorelease-pool
+    (let* ((nsapp (ns-application-shared-application))
+           (app (make-app :nsapp nsapp
+                         :windows nil
+                         :name name
+                         :ready nil)))
+
+      ;; Set application as *app* global
+      (setf *app* app)
+
+      ;; Set activation policy to regular app (shows in dock)
+      (ns-application-set-activation-policy nsapp 0)
+
+      ;; Create main window
+      (let ((window (create-window :title (or window-title name)
+                                  :width width
+                                  :height height
+                                  :url url
+                                  :enable-dev-tools enable-dev-tools)))
+
+        ;; Add to app windows list
+        (push window (app-windows app))
+
+        ;; Show the window
+        (show-window window)
+
+        (format t "[Lauri] Application created~%")
+        app))))
+
+;;; Run the application event loop
+(defun run-app (&optional (app *app*))
+  "Run the application event loop
+   This blocks until the application quits"
+  (unless app
+    (error 'lauri-error :message "No application created. Call create-app first."))
+
+  (format t "[Lauri] Starting application event loop~%")
+
+  (with-autorelease-pool
+    ;; Activate the application
+    (ns-application-activate-ignoring-other-apps (app-nsapp app) t)
+
+    ;; Mark as ready and run ready hooks
+    (setf (app-ready app) t)
+    (dolist (hook *ready-hooks*)
+      (handler-case
+          (funcall hook)
+        (error (e)
+          (format t "[Lauri] Error in ready hook: ~A~%" e))))
+
+    (format t "[Lauri] Application ready~%")
+    (format t "[Lauri] Press Cmd+Q to quit~%")
+
+    ;; Run the event loop
+    ;; This blocks until user quits
+    (ns-application-run (app-nsapp app))
+
+    (format t "[Lauri] Application event loop ended~%")))
+
+;;; Quit the application
+(defun quit-app (&optional (app *app*))
+  "Quit the application"
+  (when app
+    (format t "[Lauri] Quitting application~%")
+
+    ;; Run close hooks
+    (dolist (hook *close-hooks*)
+      (handler-case
+          (funcall hook)
+        (error (e)
+          (format t "[Lauri] Error in close hook: ~A~%" e))))
+
+    ;; Close all windows
+    (dolist (window (app-windows app))
+      (close-window window))
+
+    ;; Terminate the application
+    (ns-application-terminate (app-nsapp app))))
+
+;;; Utility functions
+(defun app-ready-p (&optional (app *app*))
+  "Check if application is ready"
+  (and app (app-ready app)))
+
+(defun get-window (&optional (index 0) (app *app*))
+  "Get a window by index (default: main window)"
+  (when (and app (app-windows app))
+    (nth index (app-windows app))))
+
+(defun get-main-window (&optional (app *app*))
+  "Get the main window (first window)"
+  (get-window 0 app))
+
+;;; High-level convenience API
+(defmacro with-lauri-app ((app-name &key window-title width height url enable-dev-tools)
+                          &body handlers-and-run)
+  "Convenience macro for creating and running a Lauri app
+   Example:
+   (with-lauri-app (\"MyApp\" :window-title \"My Window\" :url \"index.html\")
+     (register-handler \"ping\" (lambda (args) \"pong\"))
+     (run-app))"
+  `(progn
+     (create-app :name ,app-name
+                ,@(when window-title `(:window-title ,window-title))
+                ,@(when width `(:width ,width))
+                ,@(when height `(:height ,height))
+                ,@(when url `(:url ,url))
+                ,@(when enable-dev-tools `(:enable-dev-tools ,enable-dev-tools)))
+     ,@handlers-and-run))
+
+;;; Thread-safe operations
+(defmacro on-main-thread (&body body)
+  "Execute body on the main thread
+   macOS UI operations must run on the main thread"
+  `(bt:make-thread (lambda () ,@body)
+                   :name "lauri-main-thread"))
+
+;;; Initialize Lauri framework
+(defun initialize-lauri ()
+  "Initialize the Lauri framework
+   This should be called once at application start"
+  (format t "[Lauri] Initializing Lauri framework~%")
+  (format t "[Lauri] Version: 0.1.0~%")
+  (format t "[Lauri] Platform: ~A ~A~%"
+          (software-type)
+          (software-version))
+
+  ;; Clear global state
+  (setf *app* nil
+        *handlers* (make-hash-table :test 'equal)
+        *ready-hooks* nil
+        *close-hooks* nil
+        *pending-js-calls* (make-hash-table :test 'equal)
+        *message-id-counter* 0)
+
+  (format t "[Lauri] Initialization complete~%")
+  t)
+
+;;; Auto-initialize when loading
+(eval-when (:load-toplevel :execute)
+  (initialize-lauri))
