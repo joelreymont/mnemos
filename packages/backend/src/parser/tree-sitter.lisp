@@ -1,9 +1,24 @@
 ;;;; tree-sitter.lisp
 ;;;; Real tree-sitter integration using cl-tree-sitter
 ;;;;
-;;;; This replaces tree-sitter-stub.lisp with actual tree-sitter functionality.
+;;;; Tree-sitter is optional. If cl-tree-sitter is not available or cannot
+;;;; load the native library, the system will gracefully fall back to
+;;;; providing line-based code positions without full AST parsing.
 
 (in-package :hemis.parser)
+
+;;; Check if cl-tree-sitter is available
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defparameter *tree-sitter-available*
+    (and (find-package :cl-tree-sitter)
+         (handler-case
+             (progn
+               (funcall (find-symbol "REGISTER-LANGUAGE" :cl-tree-sitter)
+                        :test "tree-sitter-test")
+               t)
+           (error ()
+             nil)))
+    "Whether cl-tree-sitter is available and functional."))
 
 ;;; ----------------------------------------------------------------------------
 ;;; Language Registration
@@ -16,9 +31,13 @@
   "Register a tree-sitter language parser.
    LANGUAGE-KEYWORD: e.g., :commonlisp, :javascript, :python
    LIBRARY-NAME: Name of the shared library (without extension)"
+  (unless *tree-sitter-available*
+    (return-from register-ts-language nil))
+
   (handler-case
       (progn
-        (cl-tree-sitter:register-language language-keyword library-name)
+        (funcall (find-symbol "REGISTER-LANGUAGE" :cl-tree-sitter)
+                 language-keyword library-name)
         (setf (gethash language-keyword *ts-languages*) t)
         (log-info "Registered tree-sitter language: ~A (~A)" language-keyword library-name)
         t)
@@ -101,12 +120,16 @@
 (defmethod parse-string ((parser tree-sitter-parser) source-string)
   "Parse source code string using tree-sitter.
    Returns AST in our internal format."
+  (unless *tree-sitter-available*
+    (error "Tree-sitter is not available"))
+
   (let ((language (parser-language parser)))
     (unless (ts-language-available-p language)
       (error "Tree-sitter language ~A is not registered" language))
 
     (handler-case
-        (let* ((ts-tree (cl-tree-sitter:parse-string language source-string))
+        (let* ((parse-fn (find-symbol "PARSE-STRING" :cl-tree-sitter))
+               (ts-tree (funcall parse-fn language source-string))
                (converted (convert-ts-node ts-tree)))
           (log-debug "Parsed ~D characters with tree-sitter (~A)"
                      (length source-string) language)
@@ -199,9 +222,16 @@
 
 (defun tree-sitter-available-p ()
   "Check if tree-sitter is available and initialized."
-  (and (find-package :cl-tree-sitter)
+  (and *tree-sitter-available*
+       (find-package :cl-tree-sitter)
        (> (hash-table-count *ts-languages*) 0)))
 
-;; Initialize languages when this file is loaded
+;; Initialize languages when this file is loaded (if cl-tree-sitter is available)
 (eval-when (:load-toplevel :execute)
-  (initialize-ts-languages))
+  (when *tree-sitter-available*
+    (handler-case
+        (initialize-ts-languages)
+      (error (e)
+        (log-warn "Failed to initialize tree-sitter languages: ~A" e)
+        (log-warn "Tree-sitter will not be available. System will use line-based positioning.")
+        (setf *tree-sitter-available* nil)))))

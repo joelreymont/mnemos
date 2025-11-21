@@ -67,6 +67,14 @@ export HEMIS_SERVER_PORT
 export HEMIS_SERVER_HOST
 export HEMIS_LOG_LEVEL
 
+# Set up tree-sitter library path for macOS (Homebrew)
+if [ -d "/opt/homebrew/lib" ]; then
+    export DYLD_LIBRARY_PATH="/opt/homebrew/lib:${DYLD_LIBRARY_PATH:-}"
+    log_info "Tree-sitter library path: /opt/homebrew/lib"
+elif [ -d "/usr/local/lib" ]; then
+    export DYLD_LIBRARY_PATH="/usr/local/lib:${DYLD_LIBRARY_PATH:-}"
+fi
+
 # Change to backend directory
 cd "$BACKEND_DIR"
 

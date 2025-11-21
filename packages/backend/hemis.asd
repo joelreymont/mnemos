@@ -11,8 +11,8 @@
                :uiop            ; Utilities (part of ASDF)
                :alexandria      ; Common utilities
                :sqlite          ; SQLite database
-               :cl-ppcre        ; Regex for parsing
-               :cl-tree-sitter) ; Tree-sitter bindings
+               :cl-ppcre)       ; Regex for parsing
+  ;; Note: cl-tree-sitter is optional and loaded dynamically if available
   :serial t
   :components
   (;; Package definitions
@@ -60,6 +60,17 @@
        (:file "notes")
        (:file "project")))
 
+     ;; Parser module (loaded before server since server depends on it)
+     (:module "parser"
+      :serial t
+      :components
+      ((:file "tree-sitter-config")  ; Load this first to configure CFFI paths
+       (:file "package")
+       (:file "sexp-parser")
+       (:file "python-parser")
+       (:file "tree-sitter")
+       (:file "registry")))
+
      ;; Tools (for MCP and LLM)
      (:module "tools"
       :serial t
@@ -80,16 +91,6 @@
        (:file "ast-handlers")
        (:file "dispatch")
        (:file "server")))
-
-     ;; Parser module
-     (:module "parser"
-      :serial t
-      :components
-      ((:file "package")
-       (:file "sexp-parser")
-       (:file "python-parser")
-       (:file "tree-sitter")
-       (:file "registry")))
 
      ;; Git integration
      (:module "git"

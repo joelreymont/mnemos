@@ -1,10 +1,10 @@
 # Hemis Development Session Context
 
-**Last Updated:** 2025-11-21 18:20 UTC
-**Session ID:** Backend & Frontend Integration Complete (Phases 1-4 Complete)
+**Last Updated:** 2025-11-21 19:00 UTC
+**Session ID:** Backend & Frontend Integration Complete (Phases 1-4 Complete + Tree-sitter Config)
 **Current Phase:** Phase 4 Complete - All Core Features & UI Enhancements Implemented
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
-**Status:** ✅ Full-stack working + Three-panel UI + Note overlays + Tags + Backlinks + Note links + Note stacking + Resizable panels
+**Status:** ✅ Full-stack working + Three-panel UI + Note overlays + Tags + Backlinks + Note links + Note stacking + Resizable panels + Tree-sitter ready (optional)
 
 ---
 
@@ -690,7 +690,7 @@ Implemented draggable resize handles for the three-panel layout:
 
 5. ~~**No note positioning on code yet:**~~ ✅ FIXED - Notes now overlay on code at their line positions with pixel-perfect positioning.
 
-6. **Tree-sitter integration is stubbed:** AST endpoints return mock data. Real tree-sitter parsing not yet implemented. Notes currently attach to line numbers; full AST node attachment needs tree-sitter.
+6. **Tree-sitter integration requires manual setup:** Infrastructure is complete but cl-tree-sitter needs native library symlinks (requires sudo). System works with line-based positioning as fallback. See Priority 2 section for setup instructions.
 
 7. ~~**Note stacking:**~~ ✅ FIXED - Multiple notes at the same line now stack with PostIt-style offsets (8px horizontal/vertical per note).
 
@@ -712,6 +712,12 @@ Implemented draggable resize handles for the three-panel layout:
 - `packages/ui/src/App.tsx` - Complete rewrite with three-panel layout, resizable panels (363 lines)
 - `packages/ui/src/components/CodeViewer.tsx` - Enhanced with note stacking logic (188 lines)
 - `packages/ui/package.json` - Added "type": "module" to fix Vite CJS warnings
+
+### Modified (Backend - Tree-sitter Integration)
+- `packages/backend/hemis.asd` - Made cl-tree-sitter optional, reordered parser module before server
+- `packages/backend/src/parser/package.lisp` - Added tree-sitter function exports
+- `packages/backend/src/parser/tree-sitter.lisp` - Optional loading with graceful fallback (230 lines)
+- `scripts/hemis-start.sh` - Added DYLD_LIBRARY_PATH for tree-sitter on macOS
 
 ### Created (Phase 1 - Backend)
 - `packages/backend/src/storage/package.lisp` - Storage package definition
@@ -736,7 +742,10 @@ Implemented draggable resize handles for the three-panel layout:
 - `packages/ui/src/components/BacklinksView.tsx` - Backlinks display component (45 lines)
 - `packages/ui/src/utils/noteLinks.tsx` - Note link parsing and rendering (55 lines)
 
-**Total New Code:** ~2,028 lines across 16 new files
+### Created (Tree-sitter Integration)
+- `packages/backend/src/parser/tree-sitter-config.lisp` - CFFI library path configuration (33 lines)
+
+**Total New Code:** ~2,061 lines across 17 new files
 
 ---
 
@@ -897,11 +906,58 @@ All commits use: Joel Reymont <18791+joelreymont@users.noreply.github.com>
 
 ### Priority 1: UI Polish (Future Work)
 
-### Priority 4: Tree-sitter Integration
-7. Replace AST stubs with real tree-sitter
-   - Integrate tree-sitter parser for Lisp/JS/Python/etc
-   - Implement position-to-node mapping
-   - Handle file modifications gracefully
+### Priority 2: Tree-sitter Integration (Partially Complete)
+
+Tree-sitter integration is ready but requires manual native library setup.
+
+**Status: Infrastructure Complete, Native Library Setup Required**
+
+#### What's Implemented:
+- ✅ Optional cl-tree-sitter loading with graceful fallback
+- ✅ CFFI library path configuration for macOS (Homebrew)
+- ✅ Tree-sitter parser abstraction layer
+- ✅ AST node ID format (stable position-based IDs)
+- ✅ AST query functions (find-node-at-position, find-node-by-id)
+- ✅ Node text extraction
+- ✅ AST handlers return meaningful fallback when tree-sitter unavailable
+- ✅ System compiles and runs without cl-tree-sitter installed
+
+#### What Needs Manual Setup:
+1. Install tree-sitter native libraries (already installed via Homebrew)
+2. Ensure cl-tree-sitter can find libtree-sitter.dylib
+   - Current issue: cl-tree-sitter hardcodes /usr/local/lib path
+   - Homebrew installs to /opt/homebrew/lib on Apple Silicon
+   - Workaround: Create symlink with sudo (requires user action)
+
+#### Setup Instructions (for users):
+```bash
+# Tree-sitter is installed via Homebrew
+brew install tree-sitter
+
+# cl-tree-sitter needs library in /usr/local/lib
+# Create symlink (requires sudo):
+sudo mkdir -p /usr/local/lib
+sudo ln -sf /opt/homebrew/lib/libtree-sitter.dylib /usr/local/lib/
+sudo ln -sf /opt/homebrew/lib/libtree-sitter-commonlisp.dylib /usr/local/lib/
+
+# Then install cl-tree-sitter
+sbcl --eval "(ql:quickload :cl-tree-sitter)"
+```
+
+#### Current Behavior:
+- **Without tree-sitter:** System uses line-based positioning (line/column)
+- **With tree-sitter:** Full AST-aware positioning with node types and IDs
+- **Fallback is transparent:** API returns "unavailable" node type when tree-sitter not loaded
+
+#### Files Created:
+- `packages/backend/src/parser/tree-sitter-config.lisp` - CFFI path configuration
+- `packages/backend/src/parser/tree-sitter.lisp` - Parser implementation with optional loading
+
+#### Future Work:
+9. Document tree-sitter setup in user guide
+10. Consider alternative: pure Lisp s-expression parser for CL files
+11. Add support for more languages (JavaScript, Python, TypeScript)
+12. Handle file modifications and AST invalidation
 
 ### Priority 5: Testing & Polish
 8. Add comprehensive testing

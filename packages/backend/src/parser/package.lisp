@@ -30,6 +30,14 @@
    #:sexp-parser
    #:tree-sitter-parser
 
+   ;; Tree-sitter specific functions
+   #:tree-sitter-available-p
+   #:make-node-id
+   #:parse-node-id
+   #:find-node-at-position
+   #:find-node-by-id
+   #:extract-node-text
+
    ;; Language support
    #:lisp-language-p
    #:python-language-p
