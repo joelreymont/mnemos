@@ -760,6 +760,30 @@ Implemented draggable resize handles for the three-panel layout:
 - ✅ No TypeScript errors in modified files
 - ✅ All functionality tested via API calls
 
+### Tree-Sitter Setup Work
+
+1. **Created Setup Script** (`scripts/setup-tree-sitter.sh`)
+   - Automated sudo-based setup (30 seconds)
+   - Creates symlinks from /usr/local/lib to Homebrew libraries
+   - Verifies installation
+
+2. **Enhanced Parser Configuration** (`packages/backend/src/parser/tree-sitter.lisp`)
+   - Added CFFI library path configuration for Homebrew
+   - Improved graceful fallback when tree-sitter unavailable
+   - Better logging and error messages
+
+3. **Comprehensive Documentation**
+   - Created [TREE-SITTER-STATUS.md](TREE-SITTER-STATUS.md) - Main status and FAQ
+   - Created [docs/guides/TREE-SITTER-SETUP.md](docs/guides/TREE-SITTER-SETUP.md) - Full setup guide
+   - Created [scripts/README-TREE-SITTER.md](scripts/README-TREE-SITTER.md) - Script documentation
+
+4. **Multiple Setup Options**
+   - Option 1: Automated with sudo (recommended)
+   - Option 2: Manual without sudo (~/.sbclrc configuration)
+   - Option 3: Skip tree-sitter (use fallback mode)
+
+**Current Status:** Tree-sitter infrastructure complete. Setup script ready. System works perfectly with fallback mode. User can enable tree-sitter in 30 seconds when ready.
+
 ---
 
 ## Known Issues
@@ -774,7 +798,7 @@ Implemented draggable resize handles for the three-panel layout:
 
 5. ~~**No note positioning on code yet:**~~ ✅ FIXED - Notes now overlay on code at their line positions with pixel-perfect positioning.
 
-6. **Tree-sitter integration requires manual setup:** Infrastructure is complete but cl-tree-sitter needs native library symlinks (requires sudo). System works with line-based positioning as fallback. See Priority 2 section for setup instructions.
+6. **Tree-sitter integration requires one-time setup:** ⚠️ **Action Available** - Run `sudo ./scripts/setup-tree-sitter.sh` for full AST support. Infrastructure is complete but cl-tree-sitter needs native library symlinks (one-time, 30 seconds with sudo). System works perfectly with line-based positioning as fallback. See [TREE-SITTER-STATUS.md](TREE-SITTER-STATUS.md) for details and no-sudo options.
 
 7. ~~**Note stacking:**~~ ✅ FIXED - Multiple notes at the same line now stack with PostIt-style offsets (8px horizontal/vertical per note).
 

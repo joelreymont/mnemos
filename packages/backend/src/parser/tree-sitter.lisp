@@ -7,6 +7,20 @@
 
 (in-package :hemis.parser)
 
+;;; Configure CFFI to look in Homebrew directories for tree-sitter libraries
+;;; This allows tree-sitter to work without requiring sudo to create symlinks
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (when (find-package :cffi)
+    (let ((homebrew-lib-paths '("/opt/homebrew/lib/"
+                                "/opt/homebrew/Cellar/tree-sitter/0.25.10/lib/"
+                                "/usr/local/lib/")))
+      (dolist (path homebrew-lib-paths)
+        (when (probe-file path)
+          (pushnew (pathname path)
+                   (symbol-value (find-symbol "*FOREIGN-LIBRARY-DIRECTORIES*" :cffi))
+                   :test #'equal)))
+      (hemis.core:log-debug "CFFI library search paths configured for tree-sitter"))))
+
 ;;; Check if cl-tree-sitter is available
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defparameter *tree-sitter-available*
