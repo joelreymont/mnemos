@@ -1,233 +1,374 @@
-import React from 'react';
-import { useConnection } from './hooks/useConnection';
-import { useProject } from './hooks/useProject';
-import { useConversation } from './hooks/useConversation';
-import { ConversationPanel } from './components/ConversationPanel';
-import { StatusBar } from './components/StatusBar';
+import { useEffect, useState, useMemo } from 'react';
+import { hemisApi } from './services/hemis-api';
+import { useNotes } from './hooks/useNotes';
+import { useFiles } from './hooks/useFiles';
+import { FileBrowser } from './components/FileBrowser';
+import { CodeViewer } from './components/CodeViewer';
+import { Note } from './components/Note';
+import { NoteEditor } from './components/NoteEditor';
+import { TagTree } from './components/TagTree';
+import { extractAllTags, countNotesByTag, buildTagTree, noteMatchesTagFilter } from './utils/tags';
+import type { Note as NoteType, FileContent } from './types/hemis';
 
-export const App: React.FC = () => {
-  const { isConnected, isConnecting, error, api } = useConnection();
-  const { project, openProject } = useProject(api);
-  const { messages, isLoading, sendMessage, clearConversation } = useConversation(api);
+function App() {
+  const [connected, setConnected] = useState(false);
+  const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [currentFile, setCurrentFile] = useState<FileContent | null>(null);
+  const [isNoteEditorOpen, setIsNoteEditorOpen] = useState(false);
+  const [editingNote, setEditingNote] = useState<NoteType | null>(null);
+  const [cursorPosition, setCursorPosition] = useState<{ line: number; column: number } | null>(null);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [showTagTree, setShowTagTree] = useState(true);
+
+  // Panel widths for resizable panels
+  const [leftPanelWidth, setLeftPanelWidth] = useState(() => {
+    const saved = localStorage.getItem('hemis-left-panel-width');
+    return saved ? parseInt(saved, 10) : 256;
+  });
+  const [rightPanelWidth, setRightPanelWidth] = useState(() => {
+    const saved = localStorage.getItem('hemis-right-panel-width');
+    return saved ? parseInt(saved, 10) : 320;
+  });
+  const [isResizing, setIsResizing] = useState<'left' | 'right' | null>(null);
+
+  const { notes, loading: notesLoading, error: notesError, loadNotes, createNote, updateNote, deleteNote } = useNotes();
+  const { files, loading: filesLoading, error: filesError, loadFiles, loadFile } = useFiles();
+
+  // Build tag tree from notes
+  const tagTree = useMemo(() => {
+    const allTags = extractAllTags(notes);
+    const counts = countNotesByTag(notes);
+    return buildTagTree(allTags, counts);
+  }, [notes]);
+
+  // Filter notes by selected tag
+  const filteredNotes = useMemo(() => {
+    if (!selectedTag) return notes;
+    return notes.filter(note => noteMatchesTagFilter(note, selectedTag));
+  }, [notes, selectedTag]);
+
+  // Handle tag selection
+  const handleTagSelect = (tag: string) => {
+    setSelectedTag(selectedTag === tag ? null : tag);
+  };
+
+  // Handle panel resizing
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isResizing === 'left') {
+        const newWidth = Math.max(200, Math.min(600, e.clientX));
+        setLeftPanelWidth(newWidth);
+      } else if (isResizing === 'right') {
+        const newWidth = Math.max(200, Math.min(600, window.innerWidth - e.clientX));
+        setRightPanelWidth(newWidth);
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(null);
+      if (isResizing === 'left') {
+        localStorage.setItem('hemis-left-panel-width', leftPanelWidth.toString());
+      } else if (isResizing === 'right') {
+        localStorage.setItem('hemis-right-panel-width', rightPanelWidth.toString());
+      }
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing, leftPanelWidth, rightPanelWidth]);
+
+  // Check connection on mount
+  useEffect(() => {
+    hemisApi.healthCheck().then(setConnected);
+  }, []);
+
+  // Load project files on connection
+  useEffect(() => {
+    if (connected) {
+      // Load the backend source directory as the initial project
+      loadFiles('/Users/joel/Work/hemis/packages/backend/src', false);
+    }
+  }, [connected, loadFiles]);
+
+  // Load notes when file is selected
+  useEffect(() => {
+    if (selectedFilePath && connected) {
+      loadNotes();
+    }
+  }, [selectedFilePath, connected, loadNotes]);
+
+  // Handle file selection
+  const handleFileSelect = async (path: string) => {
+    setSelectedFilePath(path);
+    const fileData = await loadFile(path);
+    if (fileData) {
+      setCurrentFile(fileData);
+    }
+  };
+
+  // Handle AST node selection in code viewer
+  const handleASTNodeSelect = (node: any) => {
+    setCursorPosition({ line: node.line, column: node.column });
+  };
+
+  // Handle note creation
+  const handleCreateNote = () => {
+    setEditingNote(null);
+    setIsNoteEditorOpen(true);
+  };
+
+  // Handle note save
+  const handleNoteSave = async (noteData: Partial<NoteType>) => {
+    try {
+      if (editingNote) {
+        await updateNote(editingNote.id, noteData);
+      } else {
+        await createNote({
+          ...noteData,
+          filePath: selectedFilePath || '/unknown',
+          position: cursorPosition || undefined,
+        } as any);
+      }
+      setIsNoteEditorOpen(false);
+      setEditingNote(null);
+    } catch (err) {
+      console.error('Failed to save note:', err);
+    }
+  };
+
+  // Handle note edit
+  const handleNoteEdit = (note: NoteType) => {
+    setEditingNote(note);
+    setIsNoteEditorOpen(true);
+  };
+
+  // Handle note click from code viewer overlay
+  const handleNoteClickFromOverlay = (noteId: number) => {
+    const note = notes.find(n => n.id === noteId);
+    if (note) {
+      handleNoteEdit(note);
+    }
+  };
+
+  // Handle note delete
+  const handleNoteDelete = async (noteId: number) => {
+    if (confirm('Delete this note?')) {
+      await deleteNote(noteId);
+    }
+  };
+
+  // Handle backlink click
+  const handleBacklinkClick = (noteId: number) => {
+    const note = notes.find(n => n.id === noteId);
+    if (note) {
+      handleNoteEdit(note);
+    }
+  };
+
+  // Convert file tree for FileBrowser
+  const convertToFileTree = (files: any[]) => {
+    return files.map(f => ({
+      name: f.name || f.relativePath,
+      path: f.path,
+      type: f.isDirectory ? 'directory' as const : 'file' as const,
+      children: f.children ? convertToFileTree(f.children) : undefined,
+    }));
+  };
+
+  if (!connected) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="text-6xl mb-4">⚠️</div>
+          <h1 className="text-2xl font-bold text-gray-800 mb-2">Backend Not Running</h1>
+          <p className="text-gray-600 mb-4">Start the Hemis backend server to continue</p>
+          <code className="bg-gray-800 text-green-400 px-4 py-2 rounded">./scripts/hemis-start.sh</code>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', fontFamily: 'system-ui, sans-serif' }}>
+    <div className="h-screen w-screen flex flex-col bg-gray-50" style={{ cursor: isResizing ? 'col-resize' : 'default' }}>
       {/* Header */}
-      <header
-        style={{
-          borderBottom: '2px solid #007bff',
-          padding: '0.75rem 1rem',
-          background: 'white',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-        }}
-      >
-        <h1 style={{ fontSize: '1.25rem', fontWeight: 600, margin: 0, color: '#007bff' }}>
-          Hemis
-        </h1>
-        <p style={{ fontSize: '0.8rem', opacity: 0.7, margin: '0.25rem 0 0 0' }}>
-          Second brain for your codebase
-        </p>
+      <header className="bg-white border-b px-6 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <h1 className="text-xl font-bold text-gray-800">Hemis</h1>
+          <span className="text-sm text-gray-500">Second Brain for Code</span>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+            <span className="text-sm text-gray-600">Connected</span>
+          </div>
+          {selectedFilePath && (
+            <button
+              onClick={handleCreateNote}
+              className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600"
+            >
+              New Note
+            </button>
+          )}
+        </div>
       </header>
 
-      {/* Main Content */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        {/* Sidebar */}
-        <aside style={{ width: '260px', borderRight: '1px solid #ddd', padding: '0.75rem', overflowY: 'auto' }}>
-          <h2 style={{ fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.75rem' }}>
-            Project
-          </h2>
+      {/* Main Content - Three Panels */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Left Panel - File Browser */}
+        <div className="bg-white border-r flex flex-col" style={{ width: `${leftPanelWidth}px` }}>
+          <div className="px-4 py-3 border-b bg-gray-50">
+            <h2 className="text-sm font-semibold text-gray-700">Files</h2>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {filesLoading ? (
+              <div className="p-4 text-sm text-gray-500">Loading files...</div>
+            ) : filesError ? (
+              <div className="p-4 text-sm text-red-600">Error: {filesError}</div>
+            ) : (
+              <FileBrowser
+                files={convertToFileTree(files)}
+                onFileSelect={handleFileSelect}
+                selectedFile={selectedFilePath || undefined}
+              />
+            )}
+          </div>
+        </div>
 
-          {!project ? (
-            <div>
-              <p style={{ fontSize: '0.85rem', opacity: 0.7, marginBottom: '0.5rem' }}>
-                No project open
-              </p>
-              <button
-                onClick={() => openProject('/path/to/project')}
-                disabled={!isConnected}
-                style={{
-                  width: '100%',
-                  padding: '0.5rem',
-                  border: '1px solid #007bff',
-                  borderRadius: 4,
-                  background: isConnected ? '#007bff' : '#ccc',
-                  color: 'white',
-                  cursor: isConnected ? 'pointer' : 'not-allowed',
-                  fontSize: '0.85rem',
-                }}
-              >
-                Open Project
-              </button>
-            </div>
-          ) : (
-            <div>
-              <div
-                style={{
-                  padding: '0.5rem',
-                  background: '#f5f5f5',
-                  borderRadius: 4,
-                  marginBottom: '0.75rem',
-                }}
-              >
-                <div style={{ fontSize: '0.85rem', fontWeight: 500 }}>
-                  {project.name}
-                </div>
-                <div style={{ fontSize: '0.75rem', opacity: 0.6, marginTop: '0.25rem' }}>
-                  {project.path}
-                </div>
-                {project.files !== undefined && (
-                  <div style={{ fontSize: '0.75rem', opacity: 0.6, marginTop: '0.25rem' }}>
-                    {project.files} files indexed
+        {/* Left Resize Handle */}
+        <div
+          className="w-1 bg-gray-200 hover:bg-blue-400 cursor-col-resize transition-colors"
+          onMouseDown={() => setIsResizing('left')}
+        />
+
+        {/* Center Panel - Code Viewer */}
+        <div className="flex-1 bg-white flex flex-col">
+          <CodeViewer
+            file={currentFile || undefined}
+            notes={notes}
+            onASTNodeSelect={handleASTNodeSelect}
+            onNoteClick={handleNoteClickFromOverlay}
+          />
+        </div>
+
+        {/* Right Resize Handle */}
+        <div
+          className="w-1 bg-gray-200 hover:bg-blue-400 cursor-col-resize transition-colors"
+          onMouseDown={() => setIsResizing('right')}
+        />
+
+        {/* Right Panel - Notes */}
+        <div className="bg-white border-l flex flex-col" style={{ width: `${rightPanelWidth}px` }}>
+          <div className="px-4 py-3 border-b bg-gray-50 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-gray-700">
+              Notes {notes.length > 0 && `(${notes.length})`}
+            </h2>
+          </div>
+
+          <div className="flex-1 overflow-y-auto">
+            {/* Tags Section */}
+            {tagTree.length > 0 && (
+              <div className="border-b">
+                <button
+                  onClick={() => setShowTagTree(!showTagTree)}
+                  className="w-full px-4 py-2 flex items-center justify-between text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  <span>Tags</span>
+                  <span className="text-xs">{showTagTree ? '▼' : '▶'}</span>
+                </button>
+                {showTagTree && (
+                  <div className="px-2 py-2 max-h-48 overflow-y-auto">
+                    <TagTree
+                      nodes={tagTree}
+                      selectedTag={selectedTag || undefined}
+                      onTagSelect={handleTagSelect}
+                    />
                   </div>
                 )}
               </div>
+            )}
 
-              <div style={{ fontSize: '0.85rem', opacity: 0.7 }}>
-                File tree (coming soon)
+            {/* Selected Tag Filter */}
+            {selectedTag && (
+              <div className="px-4 py-2 bg-blue-50 border-b flex items-center justify-between">
+                <span className="text-sm text-blue-700">
+                  🏷️ {selectedTag}
+                </span>
+                <button
+                  onClick={() => setSelectedTag(null)}
+                  className="text-xs text-blue-600 hover:text-blue-800"
+                >
+                  Clear
+                </button>
               </div>
-            </div>
-          )}
+            )}
 
-          <hr style={{ margin: '1rem 0', border: 'none', borderTop: '1px solid #ddd' }} />
-
-          <h2 style={{ fontSize: '0.9rem', fontWeight: 600, marginBottom: '0.75rem' }}>
-            Quick Actions
-          </h2>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <button
-              onClick={() => sendMessage('list tools')}
-              disabled={!isConnected}
-              style={{
-                padding: '0.5rem',
-                border: '1px solid #ddd',
-                borderRadius: 4,
-                background: 'white',
-                cursor: isConnected ? 'pointer' : 'not-allowed',
-                fontSize: '0.85rem',
-                textAlign: 'left',
-              }}
-            >
-              List Tools
-            </button>
-            <button
-              onClick={() => sendMessage('project info')}
-              disabled={!isConnected || !project}
-              style={{
-                padding: '0.5rem',
-                border: '1px solid #ddd',
-                borderRadius: 4,
-                background: 'white',
-                cursor: isConnected && project ? 'pointer' : 'not-allowed',
-                fontSize: '0.85rem',
-                textAlign: 'left',
-              }}
-            >
-              Project Info
-            </button>
-          </div>
-        </aside>
-
-        {/* Main Area */}
-        <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          {error && (
-            <div
-              style={{
-                padding: '0.75rem',
-                background: '#fee',
-                borderBottom: '1px solid #fdd',
-                color: '#c33',
-                fontSize: '0.85rem',
-              }}
-            >
-              Error: {error.message}
-            </div>
-          )}
-
-          {!isConnected && (
-            <div
-              style={{
-                padding: '0.75rem',
-                background: '#fef3cd',
-                borderBottom: '1px solid #ffeaa7',
-                color: '#856404',
-                fontSize: '0.85rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-              }}
-            >
-              {isConnecting ? (
-                <>
-                  <span>Connecting to backend...</span>
-                  <div
-                    style={{
-                      width: 16,
-                      height: 16,
-                      border: '2px solid #856404',
-                      borderTopColor: 'transparent',
-                      borderRadius: '50%',
-                      animation: 'spin 1s linear infinite',
-                    }}
-                  />
-                </>
+            {/* Notes List */}
+            <div className="p-4">
+              {notesLoading ? (
+                <div className="text-sm text-gray-500">Loading notes...</div>
+              ) : notesError ? (
+                <div className="text-sm text-red-600">Error: {notesError}</div>
+              ) : filteredNotes.length === 0 ? (
+                <div className="text-sm text-gray-500 text-center py-8">
+                  {selectedTag ? (
+                    <span>No notes with tag "{selectedTag}"</span>
+                  ) : (
+                    <>
+                      No notes yet.
+                      {selectedFilePath && (
+                        <div className="mt-2">
+                          <button
+                            onClick={handleCreateNote}
+                            className="text-blue-500 hover:text-blue-600"
+                          >
+                            Create your first note
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               ) : (
-                <>
-                  <span>Not connected to backend. Make sure the server is running.</span>
-                </>
+                <div className="space-y-3">
+                  {filteredNotes.map(note => (
+                    <Note
+                      key={note.id}
+                      note={note}
+                      onEdit={() => handleNoteEdit(note)}
+                      onDelete={() => handleNoteDelete(note.id)}
+                      onBacklinkClick={handleBacklinkClick}
+                      onNoteLinkClick={handleBacklinkClick}
+                      defaultExpanded={false}
+                    />
+                  ))}
+                </div>
               )}
             </div>
-          )}
-
-          <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-            {/* Code/Content Area */}
-            <section style={{ flex: 2, borderRight: '1px solid #eee', padding: '0.75rem', overflowY: 'auto' }}>
-              <h2 style={{ fontSize: '0.9rem', marginBottom: '0.5rem', opacity: 0.7 }}>
-                Code Viewer
-              </h2>
-              <div
-                style={{
-                  border: '1px solid #eee',
-                  borderRadius: 4,
-                  padding: '0.75rem',
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                  background: '#fafafa',
-                  minHeight: 200,
-                }}
-              >
-                {`; Code viewer will be here
-; Select a file from the file tree to view its contents
-;
-; Features coming soon:
-; - Syntax highlighting
-; - Line numbers
-; - Search in file
-; - Symbol navigation`}
-              </div>
-            </section>
-
-            {/* Conversation/Chat Area */}
-            <section style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 320, maxWidth: 480 }}>
-              <ConversationPanel
-                messages={messages}
-                isLoading={isLoading}
-                onSendMessage={sendMessage}
-                onClear={clearConversation}
-              />
-            </section>
           </div>
-        </main>
+        </div>
       </div>
 
-      {/* Status Bar */}
-      <StatusBar isConnected={isConnected} projectName={project?.name} />
-
-      {/* Add spin animation */}
-      <style>{`
-        @keyframes spin {
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
+      {/* Note Editor Dialog */}
+      {isNoteEditorOpen && (
+        <NoteEditor
+          note={editingNote || undefined}
+          onSave={handleNoteSave}
+          onCancel={() => {
+            setIsNoteEditorOpen(false);
+            setEditingNote(null);
+          }}
+          suggestedPosition={cursorPosition || undefined}
+        />
+      )}
     </div>
   );
-};
+}
+
+export default App;

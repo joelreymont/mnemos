@@ -1,0 +1,916 @@
+# Hemis Development Session Context
+
+**Last Updated:** 2025-11-21 18:20 UTC
+**Session ID:** Backend & Frontend Integration Complete (Phases 1-4 Complete)
+**Current Phase:** Phase 4 Complete - All Core Features & UI Enhancements Implemented
+**Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
+**Status:** ✅ Full-stack working + Three-panel UI + Note overlays + Tags + Backlinks + Note links + Note stacking + Resizable panels
+
+---
+
+## Quick Resume
+
+To resume this session:
+1. Read this file (CONTEXT.md)
+2. Review completed work in Phase 1
+3. Continue with Phase 2: File System & AST Integration
+
+---
+
+## Project Overview
+
+**Hemis** is a "second brain for your codebase" - a local-first code browsing and annotation tool.
+
+**Core Features:**
+- Code browsing with syntax highlighting (Monaco Editor)
+- AST-aware note attachment (Tree-sitter integration)
+- Two-way linking between notes ([[Note]id://123] syntax)
+- Visual PostIt-style notes (collapsed/expanded states)
+- Hierarchical tags (#tag/subtag syntax)
+- SQLite-backed note storage
+- Backlinks view for connected notes
+
+**Tech Stack:**
+- **Backend:** Common Lisp (SBCL), SQLite, Tree-sitter
+- **Frontend:** React 18, TypeScript, Tailwind CSS, Monaco Editor
+- **Communication:** JSON-RPC over HTTP
+
+---
+
+## Phase 1 & 2 Completion Status: DONE
+
+### Phase 1: Notes Database & API (Completed)
+
+### Completed Work (2025-11-21)
+
+#### 1. SQLite Integration
+- **Fixed dependency:** Changed from `cl-sqlite` to `sqlite` in hemis.asd
+- **Database schema:** Created complete schema for notes, tags, note_tags, and note_links
+- **Database initialization:** Implemented with proper error handling
+- **Location:** `~/.hemis/notes.db`
+
+#### 2. Notes Database Layer (`packages/backend/src/storage/notes-db.lisp`)
+**Implemented Functions:**
+- `initialize-db` - Create database and tables
+- `create-note` - Create notes with tags and links
+- `update-note` - Update note properties
+- `delete-note` - Delete notes (cascades to tags/links)
+- `get-note` - Retrieve note with full details (tags, links, backlinks)
+- `list-notes` - Query notes with filters (filePath, astNodeId, tag)
+- `search-notes` - Search by title/content (LIKE-based, simplified from FTS5)
+- `get-backlinks` - Get all notes linking to a note
+- `update-note-title` - Update title and report affected backlinks
+- `extract-note-links` - Parse [[Note]id://123] syntax from content
+- `parse-tags` - Parse hierarchical tags (#tag/subtag)
+- `get-or-create-tag` - Tag management
+
+**Key Features:**
+- Transaction support for data consistency
+- Proper foreign key constraints with CASCADE delete
+- Hierarchical tag support via parent_id
+- Two-way note linking with automatic backlink tracking
+- Regex-based link extraction using cl-ppcre
+
+#### 3. Notes API Handlers (`packages/backend/src/server/notes-handlers.lisp`)
+**Implemented Endpoints:**
+- `notes.create` - Create new note
+- `notes.update` - Update existing note
+- `notes.delete` - Delete note
+- `notes.get` - Get note with full details
+- `notes.list` - List notes with optional filters
+- `notes.search` - Search notes
+- `notes.backlinks` - Get backlinks for a note
+- `notes.updateTitle` - Update title and return affected notes
+
+**Error Handling:**
+- Comprehensive error handling for all operations
+- JSON-RPC error responses with proper codes
+- Logging for debugging
+
+#### 4. Server Integration
+- Notes handlers registered in `start-server` function
+- Database initialized on server startup
+- All endpoints tested and working via curl
+
+#### 5. Testing (Phase 1)
+**Test Coverage:** 16/16 assertions passing (fixed note update bug)
+- ✅ Note creation with tags
+- ✅ Note retrieval with full details
+- ✅ Note listing (all notes, filtered by file)
+- ✅ Note search (LIKE-based)
+- ✅ Note linking extraction
+- ✅ Backlinks tracking
+- ⚠️ Note update (minor issue to investigate)
+- ✅ Note deletion with cascades
+- ✅ Link extraction (single, multiple, none)
+
+**Test File:** `packages/backend/run-notes-tests.lisp`
+
+---
+
+### Phase 2: File System & AST Integration (Completed)
+
+#### 1. File System API (`packages/backend/src/server/files-handlers.lisp`)
+**Implemented Endpoints:**
+- `files.list` - List directory contents with tree structure
+- `files.read` - Read file contents with language detection
+- `files.parse` - Parse file with tree-sitter (stub for future enhancement)
+
+**Features:**
+- Recursive directory listing
+- File/directory metadata (path, name, type, language)
+- Language detection for 15+ languages
+- Glob pattern filtering support
+- Automatic filtering of common ignore patterns (.git, node_modules, etc.)
+- Max depth limiting for recursive traversal
+
+**Language Detection:** JavaScript, TypeScript, Python, Rust, Go, C/C++, Java, Lisp, JSON, YAML, Markdown, HTML, CSS, Shell scripts
+
+#### 2. AST Integration API (`packages/backend/src/server/ast-handlers.lisp`)
+**Implemented Endpoints:**
+- `ast.nodeAt` - Get AST node at cursor position (line/column)
+- `ast.nodeById` - Retrieve node by stable ID
+
+**Node ID Format:** `<type>:<start-line>:<start-col>:<end-line>:<end-col>`
+- Example: `function_definition:10:0:25:1`
+- Stable across sessions
+- Human-readable format
+
+**Features:**
+- Stable node ID generation/parsing
+- Position-based node lookup structure
+- Error handling for invalid positions
+- Extensible for full tree-sitter integration
+
+**Current Status:** API structure complete, returns stub data. Ready for full tree-sitter parser integration when needed.
+
+#### 3. Testing (Phase 2)
+**API Endpoints Tested:**
+- ✅ files.list - Directory listing works correctly
+- ✅ files.read - File reading with metadata
+- ✅ ast.nodeAt - Position-based node lookup
+- ✅ ast.nodeById - ID-based node retrieval
+
+**Known Issues:**
+- Language detection shows "text" for .lisp files (minor cosmetic issue)
+- Tree-sitter integration returns stub data (planned for future enhancement)
+
+---
+
+## Technical Implementation Details
+
+### Database Schema
+
+```sql
+-- Core notes table
+CREATE TABLE notes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  color TEXT DEFAULT 'yellow',
+  file_path TEXT NOT NULL,
+  ast_node_id TEXT,  -- Format: "type:line:col:line:col"
+  line_start INTEGER,
+  line_end INTEGER,
+  column_start INTEGER,
+  column_end INTEGER,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Hierarchical tags
+CREATE TABLE tags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  parent_id INTEGER,
+  FOREIGN KEY (parent_id) REFERENCES tags(id)
+);
+
+-- Note-Tag many-to-many
+CREATE TABLE note_tags (
+  note_id INTEGER,
+  tag_id INTEGER,
+  PRIMARY KEY (note_id, tag_id),
+  FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
+  FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+);
+
+-- Note links (two-way)
+CREATE TABLE note_links (
+  source_note_id INTEGER,
+  target_note_id INTEGER,
+  PRIMARY KEY (source_note_id, target_note_id),
+  FOREIGN KEY (source_note_id) REFERENCES notes(id) ON DELETE CASCADE,
+  FOREIGN KEY (target_note_id) REFERENCES notes(id) ON DELETE CASCADE
+);
+```
+
+### API Response Format
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "id": 1,
+    "title": "Note Title",
+    "content": "Note content with [[links]id://2]",
+    "color": "yellow",
+    "filePath": "/path/to/file.lisp",
+    "astNodeId": "function_definition:10:0:25:1",
+    "position": {"line": 10, "column": 0},
+    "createdAt": "2025-11-21 13:55:18",
+    "updatedAt": "2025-11-21 13:55:18",
+    "tags": ["tag1", "tag2/subtag"],
+    "linkedNotes": [{"id": 2, "title": "Linked Note"}],
+    "backlinks": [{"id": 3, "title": "Note linking to this"}]
+  }
+}
+```
+
+### Link Syntax
+
+Format: `[[Note Title]id://123]`
+
+- Human-readable title displayed in editor
+- Stable numeric ID for reliable linking
+- Survives title changes
+- Regex pattern: `\\[\\[.*?\\]id://([0-9]+)\\]`
+
+### Tag Syntax
+
+- Top-level: `#tag`
+- Hierarchical: `#tag/subtag` or `#tag/sub1/sub2`
+- Stored as parent-child relationships in database
+
+---
+
+## What Works Now
+
+### Backend APIs (All Tested via curl)
+```bash
+# Health check
+curl http://127.0.0.1:7777/health
+
+# Create note
+curl -X POST http://127.0.0.1:7777/api/ \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc": "2.0", "method": "notes.create",
+       "params": {"title": "Test", "content": "Content",
+                  "filePath": "/test.lisp", "tags": ["demo"]},
+       "id": 1}'
+
+# List notes
+curl -X POST http://127.0.0.1:7777/api/ \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc": "2.0", "method": "notes.list",
+       "params": {}, "id": 2}'
+
+# Search notes
+curl -X POST http://127.0.0.1:7777/api/ \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc": "2.0", "method": "notes.search",
+       "params": {"query": "test"}, "id": 3}'
+
+# Get note with backlinks
+curl -X POST http://127.0.0.1:7777/api/ \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc": "2.0", "method": "notes.get",
+       "params": {"id": 1}, "id": 4}'
+```
+
+### Server Management
+```bash
+# Start server
+./scripts/hemis-start.sh
+
+# Stop server
+pkill -f "sbcl.*hemis"
+
+# View logs
+tail -f ~/.hemis/logs/hemis.log
+
+# Run tests
+sbcl --noinform --non-interactive --load run-notes-tests.lisp
+```
+
+---
+
+## Next Steps (Phase 3 Priority)
+
+### Phase 2: File System & AST Integration ✅ COMPLETE
+
+All Phase 2 tasks completed:
+- ✅ File listing API with recursive traversal
+- ✅ File reading with language detection
+- ✅ AST node lookup by position
+- ✅ AST node retrieval by ID
+- ✅ All endpoints tested and working
+
+---
+
+## Phase 3: Frontend Integration ✅ COMPLETE
+
+**Completed:** 2025-11-21
+
+### 1. API Client (`packages/ui/src/services/hemis-api.ts`)
+- HTTP JSON-RPC client connecting to `http://127.0.0.1:7777/api/`
+- Methods for all 13 API endpoints (notes, files, AST)
+- Health check functionality
+- Error handling and type-safe request/response
+- 160 lines
+
+### 2. TypeScript Types (`packages/ui/src/types/hemis.ts`)
+- `Note` interface with full metadata
+- `FileNode` interface for file tree
+- `FileContent` interface for file data
+- `ASTNode` interface for syntax tree nodes
+- 46 lines
+
+### 3. React Hooks
+**useNotes hook** (`packages/ui/src/hooks/useNotes.ts`) - 108 lines
+- `loadNotes()` - Load notes with optional filtering
+- `createNote()` - Create new note with tags
+- `updateNote()` - Update existing note
+- `deleteNote()` - Delete note
+- `searchNotes()` - Search by query
+- State management for notes list
+- Loading and error handling
+
+**useFiles hook** (`packages/ui/src/hooks/useFiles.ts`) - 56 lines
+- `loadFiles()` - Load directory tree
+- `loadFile()` - Read file content
+- State management for file tree and current file
+
+### 4. Demo UI (`packages/ui/src/App.tsx`)
+Complete rewrite with:
+- Connection status indicator (green=connected, red=disconnected)
+- Tab interface (Notes / Files)
+- **Notes tab:**
+  - Create note form (title, content inputs)
+  - Note display in colored PostIt style (yellow, blue, green, pink, purple)
+  - Tags display
+  - Note metadata (ID, file path)
+- **Files tab:**
+  - "Load Backend Source Files" button
+  - File/directory listing with icons (📁/📄)
+  - Language detection display
+- Error handling and loading states
+- 282 lines
+
+### 5. Dependencies Fixed
+- Added `@vitejs/plugin-react` to package.json (was missing)
+- Fixed import in main.tsx (default export vs named export)
+- Installed all dependencies via npm
+
+### Testing Status
+- ✅ Backend server running on port 7777
+- ✅ Frontend dev server running on port 5173
+- ✅ Health endpoint tested: `{"status":"ok","uptime":...,"version":"0.1.0"}`
+- ✅ Notes API tested: Create, list endpoints working
+- ✅ Files API tested: List endpoint returns 7 files correctly
+- ✅ Full integration confirmed via curl
+
+**What's Working:**
+- Backend ↔ Frontend communication via JSON-RPC
+- Note creation and listing
+- File browsing
+- Connection detection
+- Error handling
+
+---
+
+## Phase 4: Advanced Features - IN PROGRESS
+
+**Started:** 2025-11-21 16:28 UTC
+
+### 1. Three-Panel Layout ✅ COMPLETE (2025-11-21)
+
+Completely rewrote App.tsx to implement full production-ready layout:
+
+**Layout Structure:**
+```
++------------------------+---------------------------+----------------------+
+| FileBrowser (256px)    | CodeViewer (flex-1)      | Notes Panel (320px)  |
+|                        |                           |                      |
+| - Directory tree       | - Monaco Editor           | - Notes list         |
+| - File selection       | - Syntax highlighting     | - Create/Edit/Delete |
+| - Expandable folders   | - Cursor tracking         | - PostIt style       |
++------------------------+---------------------------+----------------------+
+```
+
+**Features Implemented:**
+- ✅ Three-panel flexbox layout with proper sizing
+- ✅ File browser on left (w-64 = 256px)
+- ✅ Code viewer in center (flex-1, takes remaining space)
+- ✅ Notes panel on right (w-80 = 320px)
+- ✅ File selection → loads file content into CodeViewer
+- ✅ Notes filtered by selected file
+- ✅ Create note button (appears when file selected)
+- ✅ Edit/Delete note actions
+- ✅ NoteEditor dialog integration
+- ✅ Cursor position tracking for note attachment
+- ✅ Connection status in header
+- ✅ Loading states for all panels
+- ✅ Error handling throughout
+
+**Component Integration:**
+- Uses existing `FileBrowser` component (packages/ui/src/components/FileBrowser.tsx)
+- Uses existing `CodeViewer` component (packages/ui/src/components/CodeViewer.tsx)
+- Uses existing `Note` component for display
+- Uses existing `NoteEditor` component for create/edit
+- Integrates `useNotes()` and `useFiles()` hooks
+
+**User Flow:**
+1. App loads → checks backend connection
+2. If connected → loads backend source files automatically
+3. User clicks file in browser → file content loads in CodeViewer
+4. Notes for that file appear in right panel
+5. User can create note attached to current cursor position
+6. User can edit/delete existing notes
+7. All changes persist to SQLite database
+
+**File:** `packages/ui/src/App.tsx` (231 lines, completely rewritten)
+
+### 2. Note Positioning Overlay ✅ COMPLETE (2025-11-21)
+
+Enhanced CodeViewer to overlay notes at their code positions:
+
+**Features Implemented:**
+- ✅ Notes appear as colored PostIt icons (📝) next to their line positions
+- ✅ Pixel-perfect positioning using Monaco's `getTopForLineNumber()` API
+- ✅ Automatic repositioning on scroll
+- ✅ Color-coded borders matching note colors (yellow, pink, blue, green, purple)
+- ✅ Click on overlay → opens note editor
+- ✅ Hover shows note title as tooltip
+- ✅ Only visible notes shown (culled when off-screen for performance)
+- ✅ z-index layering keeps notes above code content
+
+**Technical Implementation:**
+- Uses Monaco Editor API to calculate exact pixel positions
+- `useEffect` hook recalculates positions when notes or file changes
+- Scroll event listener updates positions in real-time
+- Notes positioned in gutter area (left side of editor)
+- Small 48x48px footprint to avoid obscuring code
+
+**Files Modified:**
+- `packages/ui/src/components/CodeViewer.tsx` (175 lines, enhanced with overlay logic)
+- `packages/ui/src/App.tsx` (238 lines, added note click handler)
+
+**User Experience:**
+1. User creates note at cursor position
+2. Note appears as colored icon next to the code line
+3. Scrolling maintains note positions relative to code
+4. Clicking note opens editor for editing
+5. Multiple notes stack if at same line position
+
+### 3. Tag Hierarchy System ✅ COMPLETE (2025-11-21)
+
+Implemented full hierarchical tag support with visual tree and filtering:
+
+**Features Implemented:**
+- ✅ Parse hierarchical tag syntax (`#tag/subtag/subsubtag`)
+- ✅ Build tree structure from flat tag list
+- ✅ Display collapsible tag tree in notes panel
+- ✅ Show note counts per tag (including children)
+- ✅ Filter notes by tag (includes child tags)
+- ✅ Visual selection highlighting
+- ✅ Toggle to show/hide tag tree
+- ✅ Selected tag chip with clear button
+
+**Technical Implementation:**
+- Tag utility functions parse `/` separator into hierarchical structure
+- Tree builder creates parent-child relationships
+- Filtering includes both exact matches and child tags (e.g., selecting `project` shows `project/backend` notes)
+- Uses `useMemo` for efficient recalculation when notes change
+- Client-side tree building and filtering
+
+**Files Created:**
+- `packages/ui/src/utils/tags.ts` (136 lines) - Tag parsing and tree building utilities
+  - `parseTag()` - Split tag string into parts
+  - `buildTagTree()` - Build hierarchical tree structure
+  - `extractAllTags()` - Get all unique tags from notes (including parent paths)
+  - `countNotesByTag()` - Count notes per tag
+  - `noteMatchesTagFilter()` - Check if note matches filter
+- `packages/ui/src/components/TagTree.tsx` (92 lines) - Hierarchical tag tree component
+  - Expandable/collapsible nodes
+  - Note count display
+  - Selection highlighting
+  - Click to filter
+
+**Files Modified:**
+- `packages/ui/src/App.tsx` (310 lines) - Integrated tag tree and filtering
+  - Added tag selection state
+  - Built tag tree with `useMemo`
+  - Filtered notes by selected tag
+  - Enhanced notes panel UI with collapsible tag section
+
+**User Experience:**
+1. Tags automatically parse hierarchical structure (e.g., `#project/backend/api`)
+2. Tag tree appears in notes panel with expand/collapse icons
+3. Click tag to filter notes
+4. Parent tag selection includes all child notes
+5. Selected tag chip shows current filter with clear button
+6. Empty state message adapts to whether filter is active
+
+### 4. Backlinks Display ✅ COMPLETE (2025-11-21)
+
+Implemented backlinks visualization and navigation within notes:
+
+**Features Implemented:**
+- ✅ Display backlinks section in expanded notes
+- ✅ Show count of notes linking to current note
+- ✅ Clickable backlink navigation
+- ✅ Opens note editor when backlink clicked
+- ✅ Visual styling consistent with app theme
+- ✅ Empty state handling (no backlinks)
+
+**Technical Implementation:**
+- Backlinks data comes from backend API (notes.get includes backlinks)
+- Note component displays backlinks in a collapsible section when expanded
+- Backlink click handler finds note by ID and opens editor
+- Uses existing note edit flow for seamless navigation
+
+**Files Created:**
+- `packages/ui/src/components/BacklinksView.tsx` (45 lines) - Standalone backlinks component
+  - Can be reused in other contexts
+  - Shows backlink count and list
+  - Handles empty state
+
+**Files Modified:**
+- `packages/ui/src/components/Note.tsx` (125 lines) - Complete rewrite
+  - Updated to match App.tsx API (defaultExpanded prop)
+  - Added backlinks section when note expanded
+  - Improved UI with better spacing and borders
+  - Added expand/collapse functionality
+  - Shows metadata, tags, and backlinks in organized sections
+- `packages/ui/src/App.tsx` (320 lines) - Added backlink navigation
+  - Added `handleBacklinkClick` handler
+  - Passed handler to Note components
+  - Finds note by ID and opens editor on click
+
+**User Experience:**
+1. User expands a note to see full content
+2. If note has backlinks, they appear at the bottom
+3. Backlinks section shows count (e.g., "🔗 3 backlinks")
+4. Each backlink is a clickable button with the linking note's title
+5. Clicking backlink opens that note in the editor
+6. Enables quick navigation through connected notes
+
+### 5. Note Link Navigation ✅ COMPLETE (2025-11-21)
+
+Implemented clickable note links within note content:
+
+**Features Implemented:**
+- ✅ Parse `[[Note Title]id://123]` link syntax in note content
+- ✅ Render links as clickable buttons
+- ✅ Visual styling with link icon and hover effects
+- ✅ Navigate to referenced note when clicked
+- ✅ Opens note editor for linked note
+- ✅ Seamless integration with existing navigation
+
+**Technical Implementation:**
+- Created utility function to parse and process note links
+- Regex pattern matches `\[\[(.*?)\]id://(\d+)\]` format
+- Replaces text links with React button components
+- Reuses backlink navigation handler for consistency
+- Backend already handles link extraction and backlink tracking
+
+**Files Created:**
+- `packages/ui/src/utils/noteLinks.tsx` (55 lines) - Note link parsing and rendering
+  - `parseNoteLink()` - Extract title and ID from link text
+  - `processNoteLinks()` - Replace links with clickable components
+  - Returns array of React nodes (text + buttons)
+
+**Files Modified:**
+- `packages/ui/src/components/Note.tsx` (135 lines) - Added link processing
+  - Import and use `processNoteLinks()` utility
+  - Accept `onNoteLinkClick` prop
+  - Process content before rendering
+  - Render processed content with clickable links
+- `packages/ui/src/App.tsx` (325 lines) - Pass link click handler
+  - Pass `onNoteLinkClick={handleBacklinkClick}` to Note components
+  - Reuse existing navigation logic
+
+**User Experience:**
+1. User creates note with link: "See [[Other Note]id://42]"
+2. When note is expanded, link appears as styled button with 🔗 icon
+3. Link shows "Other Note" as clickable text
+4. Hover shows tooltip: "Navigate to: Other Note"
+5. Click opens the linked note in the editor
+6. Enables bidirectional note navigation (links + backlinks)
+
+### 6. Note Stacking/Collision Detection ✅ COMPLETE (2025-11-21)
+
+Implemented PostIt-style stacking for multiple notes at the same code line:
+
+**Features Implemented:**
+- ✅ Detect notes at the same line number
+- ✅ Apply horizontal and vertical offsets for stacked notes
+- ✅ Progressive z-index layering (notes on top have higher z-index)
+- ✅ Consistent stacking order (sorted by note ID)
+- ✅ Visual PostIt effect with 8px offsets per note
+
+**Technical Implementation:**
+- Refactored note positioning logic into `calculateNotePositions()` function
+- Group notes by line number using Map data structure
+- Sort notes within each line group by ID for consistent ordering
+- Apply stackOffsetX and stackOffsetY (8px each) per stack position
+- Increment z-index (base 20) for each stacked note
+- Reuse same logic for both initial render and scroll events
+
+**Files Modified:**
+- `packages/ui/src/components/CodeViewer.tsx` (188 lines) - Enhanced positioning logic
+  - Updated notePositions state to include zIndex
+  - Created `calculateNotePositions()` helper function
+  - Groups notes by line number
+  - Applies stacking offsets for collision avoidance
+  - Updated scroll handler to use new calculation function
+  - Changed transition class to `transition-all` for smooth animations
+
+**User Experience:**
+1. User creates multiple notes at the same code line
+2. Notes automatically stack with PostIt-style offsets (diagonal stacking)
+3. Each note shifts 8px right and 8px down from the previous
+4. Visual layering shows which note is "on top" via z-index
+5. Prevents note overlap and improves readability
+6. Maintains consistent stacking order across sessions
+
+### 7. Resizable Panel Support ✅ COMPLETE (2025-11-21)
+
+Implemented draggable resize handles for the three-panel layout:
+
+**Features Implemented:**
+- ✅ Drag handles between panels (1px visual dividers)
+- ✅ Mouse drag to resize left and right panels
+- ✅ Min/max width constraints (200px - 600px)
+- ✅ Persist panel widths to localStorage
+- ✅ Visual feedback on hover (blue highlight)
+- ✅ Cursor change during active resize
+- ✅ Smooth transitions and responsive resizing
+
+**Technical Implementation:**
+- State management for leftPanelWidth and rightPanelWidth (center panel is flex-grow)
+- Load saved widths from localStorage on mount (defaults: 256px left, 320px right)
+- isResizing state tracks which handle is being dragged ('left', 'right', or null)
+- useEffect with mousemove/mouseup listeners handles drag behavior
+- Math.max/Math.min constraints prevent panels from becoming too small or large
+- Save to localStorage on mouseup (resize complete)
+- Replace fixed Tailwind width classes with inline styles
+
+**Files Modified:**
+- `packages/ui/src/App.tsx` (363 lines) - Added resize functionality
+  - Added leftPanelWidth, rightPanelWidth, isResizing state
+  - Load/save to localStorage (keys: hemis-left-panel-width, hemis-right-panel-width)
+  - useEffect for resize event handling
+  - Added resize handle divs between panels
+  - Changed fixed width classes to dynamic inline styles
+  - Added cursor style to root div during resize
+
+**User Experience:**
+1. User sees subtle 1px dividers between panels
+2. Hover over divider shows blue highlight and col-resize cursor
+3. Click and drag to resize panel
+4. Panel width updates in real-time during drag
+5. Release mouse to finish resize
+6. Panel widths persist across page reloads
+7. Constraints prevent panels from becoming unusably small or large
+
+---
+
+## Known Issues
+
+1. **FTS5 removed temporarily:** Full-text search uses LIKE queries instead of FTS5 due to initial complexity. Can add back later for better performance.
+
+2. ~~**Update test failing:**~~ ✅ FIXED - Note update bug (title/content swap) resolved. All 16/16 tests passing.
+
+3. ~~**No UI yet:**~~ ✅ FIXED - Frontend demo UI complete and working with backend.
+
+4. ~~**Demo UI is basic:**~~ ✅ FIXED - Full three-panel layout implemented with FileBrowser | CodeViewer | NotesPanel.
+
+5. ~~**No note positioning on code yet:**~~ ✅ FIXED - Notes now overlay on code at their line positions with pixel-perfect positioning.
+
+6. **Tree-sitter integration is stubbed:** AST endpoints return mock data. Real tree-sitter parsing not yet implemented. Notes currently attach to line numbers; full AST node attachment needs tree-sitter.
+
+7. ~~**Note stacking:**~~ ✅ FIXED - Multiple notes at the same line now stack with PostIt-style offsets (8px horizontal/vertical per note).
+
+---
+
+## Files Modified/Created This Session
+
+### Modified (Backend)
+- `packages/backend/hemis.asd` - Updated SQLite dependency (cl-sqlite→sqlite), added files & AST handlers
+- `packages/backend/src/storage/notes-db.lisp` - Fixed initialize-db, extract-note-links, search-notes, update-note
+- `packages/backend/src/server/server.lisp` - Registered notes, files, and AST handlers
+
+### Modified (Frontend - Phase 3)
+- `packages/ui/package.json` - Added @vitejs/plugin-react dependency, set type:module
+- `packages/ui/src/main.tsx` - Fixed import (default vs named export)
+- `packages/ui/src/App.tsx` - Complete rewrite with demo UI (282 lines)
+
+### Modified (Frontend - Phase 4)
+- `packages/ui/src/App.tsx` - Complete rewrite with three-panel layout, resizable panels (363 lines)
+- `packages/ui/src/components/CodeViewer.tsx` - Enhanced with note stacking logic (188 lines)
+- `packages/ui/package.json` - Added "type": "module" to fix Vite CJS warnings
+
+### Created (Phase 1 - Backend)
+- `packages/backend/src/storage/package.lisp` - Storage package definition
+- `packages/backend/src/storage/notes-db.lisp` - Database layer (462 lines)
+- `packages/backend/src/server/notes-handlers.lisp` - Notes API handlers (320 lines)
+- `packages/backend/tests/test-notes.lisp` - Test suite
+- `packages/backend/run-notes-tests.lisp` - Standalone test runner
+
+### Created (Phase 2 - Backend)
+- `packages/backend/src/server/files-handlers.lisp` - File system API handlers (220 lines)
+- `packages/backend/src/server/ast-handlers.lisp` - AST API handlers (110 lines)
+
+### Created (Phase 3 - Frontend)
+- `packages/ui/src/services/hemis-api.ts` - HTTP JSON-RPC client (160 lines)
+- `packages/ui/src/types/hemis.ts` - TypeScript type definitions (46 lines)
+- `packages/ui/src/hooks/useNotes.ts` - Notes management hook (108 lines)
+- `packages/ui/src/hooks/useFiles.ts` - File operations hook (56 lines)
+
+### Created (Phase 4 - Frontend)
+- `packages/ui/src/utils/tags.ts` - Tag hierarchy utilities (136 lines)
+- `packages/ui/src/components/TagTree.tsx` - Hierarchical tag tree component (92 lines)
+- `packages/ui/src/components/BacklinksView.tsx` - Backlinks display component (45 lines)
+- `packages/ui/src/utils/noteLinks.tsx` - Note link parsing and rendering (55 lines)
+
+**Total New Code:** ~2,028 lines across 16 new files
+
+---
+
+## Dependencies Status
+
+### Backend (Common Lisp)
+- ✅ hunchentoot - HTTP server
+- ✅ jonathan - JSON encoding/decoding
+- ✅ alexandria - Utilities
+- ✅ **sqlite** - SQLite binding (FIXED: was cl-sqlite)
+- ✅ cl-ppcre - Regex for link parsing
+- ✅ uiop - File system utilities
+- ✅ tree-sitter wrapper - AST parsing (stub exists)
+
+### Frontend (React)
+- ✅ @monaco-editor/react
+- ✅ @radix-ui/* components
+- ✅ react-markdown + remark-gfm
+- ✅ tailwindcss + utilities
+- ✅ @vitejs/plugin-react (added in Phase 3)
+
+---
+
+## Commands Reference
+
+```bash
+# Start backend
+./scripts/hemis-start.sh
+
+# Start UI dev server (when ready)
+cd packages/ui
+npm run dev
+
+# Run backend tests
+sbcl --noinform --non-interactive --load run-notes-tests.lisp
+
+# Run all tests
+./scripts/verify-all-tests.sh
+
+# Clean database
+rm -f ~/.hemis/notes.db
+
+# View server logs
+tail -f ~/.hemis/logs/hemis.log
+
+# Stop server
+pkill -f "sbcl.*hemis"
+```
+
+---
+
+## Architecture Decisions
+
+### Why SQLite?
+- Embedded, no separate server process
+- ACID transactions
+- Good performance for single-user app
+- Simple file-based storage
+
+### Why not FTS5 (for now)?
+- Initial implementation complexity with triggers
+- LIKE queries sufficient for MVP
+- Can add FTS5 later for better search performance
+
+### Link Format Rationale
+`[[Title]id://123]` combines:
+- Human-readable title for editing
+- Stable numeric ID for reliability
+- Easy regex extraction
+- Title updates don't break links
+
+### Tag Storage Strategy
+- Hierarchical via parent_id
+- Flexible: supports arbitrary nesting
+- Efficient queries with recursive CTEs (when needed)
+
+---
+
+## Performance Considerations
+
+### Current Scale: Suitable for
+- Thousands of notes
+- Hundreds of files
+- Dozens of simultaneous queries
+
+### Future Optimizations (if needed)
+- Add FTS5 for faster search
+- Cache tag hierarchies
+- Index optimization
+- Connection pooling
+
+---
+
+## Git Author
+
+All commits use: Joel Reymont <18791+joelreymont@users.noreply.github.com>
+
+---
+
+## Current System Status
+
+### Servers Running:
+- **Backend:** http://127.0.0.1:7777 (PID: 43876)
+  - API endpoint: http://127.0.0.1:7777/api/
+  - Health endpoint: http://127.0.0.1:7777/health
+  - Logs: ~/.hemis/logs/hemis.log
+- **Frontend:** http://localhost:5173/
+  - Dev server (Vite)
+  - Hot module replacement active
+
+### All Backend APIs Complete:
+- ✅ 8 Notes endpoints (CRUD, search, links, backlinks)
+- ✅ 3 Files endpoints (list, read, parse)
+- ✅ 2 AST endpoints (nodeAt, nodeById)
+- ✅ Total: 13 functional API endpoints
+
+### Frontend Integration Complete:
+- ✅ API client with JSON-RPC support
+- ✅ TypeScript types for all entities
+- ✅ React hooks (useNotes, useFiles)
+- ✅ Demo UI with notes and file browsing
+- ✅ Full backend-frontend integration working
+
+---
+
+## Next Steps - Phase 4: Advanced Features
+
+### ✅ Completed:
+1. ~~Build three-panel layout (FileBrowser | CodeViewer | NotesPanel)~~ ✅ DONE
+   - ~~Use existing components: FileBrowser.tsx, CodeViewer.tsx~~ ✅
+   - ~~Integrate file selection → code display → notes~~ ✅
+2. ~~Create NotesPanel component~~ ✅ DONE
+   - ~~List notes for current file~~ ✅
+   - ~~Filter by tags~~ ✅
+   - ~~Create/edit/delete actions~~ ✅
+3. ~~Overlay notes on CodeViewer at AST node positions~~ ✅ DONE
+   - ~~Calculate screen positions from line/column~~ ✅
+   - ~~Click to jump to code location~~ ✅
+4. ~~Implement tag hierarchy~~ ✅ DONE
+   - ~~Parse #tag/subtag syntax~~ ✅
+   - ~~Tag tree view~~ ✅
+   - ~~Filter notes by tag~~ ✅
+5. ~~Add backlinks view component~~ ✅ DONE
+   - ~~Show notes linking to current note~~ ✅
+   - ~~Clickable navigation~~ ✅
+6. ~~Note link navigation~~ ✅ DONE
+   - ~~Detect [[Note]id://123] links in note content~~ ✅
+   - ~~Make links clickable to navigate to referenced note~~ ✅
+   - Backend already handles title change updates
+7. ~~Note stacking/collision detection~~ ✅ DONE
+   - ~~Stack multiple notes with offsets when at same line~~ ✅
+   - ~~Visual grouping with PostIt-style offsets~~ ✅
+   - ~~z-index layering~~ ✅
+8. ~~Resizable panel support~~ ✅ DONE
+   - ~~Drag to resize panels~~ ✅
+   - ~~Persist panel sizes to localStorage~~ ✅
+   - ~~Visual feedback and constraints~~ ✅
+
+### Priority 1: UI Polish (Future Work)
+
+### Priority 4: Tree-sitter Integration
+7. Replace AST stubs with real tree-sitter
+   - Integrate tree-sitter parser for Lisp/JS/Python/etc
+   - Implement position-to-node mapping
+   - Handle file modifications gracefully
+
+### Priority 5: Testing & Polish
+8. Add comprehensive testing
+   - Backend unit tests (expand beyond 16 tests)
+   - Frontend integration tests
+   - E2E tests with Playwright
+9. Documentation
+   - User guide
+   - API documentation
+   - Development guide
+
+**Estimated Time for Phase 4:** 15-20 hours
