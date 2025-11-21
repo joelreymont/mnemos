@@ -94,6 +94,10 @@
              :documentation "Language being parsed (:commonlisp, :javascript, etc.)"))
   (:documentation "Real tree-sitter parser using cl-tree-sitter."))
 
+(defun make-tree-sitter-parser (&optional (language :commonlisp))
+  "Create a new tree-sitter parser for LANGUAGE."
+  (make-instance 'tree-sitter-parser :language language))
+
 (defun convert-ts-node (ts-node)
   "Convert a tree-sitter node (S-expression) to our internal format.
    cl-tree-sitter returns nodes as:

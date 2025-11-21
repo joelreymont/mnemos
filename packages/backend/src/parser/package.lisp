@@ -29,6 +29,8 @@
    ;; Parser backends
    #:sexp-parser
    #:tree-sitter-parser
+   #:make-sexp-parser
+   #:make-tree-sitter-parser
 
    ;; Tree-sitter specific functions
    #:tree-sitter-available-p
