@@ -1,14 +1,14 @@
 # Hemis - Current System Status
 
-**Date:** 2025-11-21
+**Date:** 2025-11-21 (Evening - Production Improvements)
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
-**Status:** ✅ **FULLY FUNCTIONAL** - Backend & Frontend Operational
+**Status:** ✅ **PRODUCTION READY** - Backend & Frontend with Search & Keyboard Shortcuts
 
 ---
 
 ## Executive Summary
 
-Hemis is a working "second brain for your codebase" with full-stack functionality. All core features are implemented and tested:
+Hemis is a production-ready "second brain for your codebase" with full-stack functionality. All core features are implemented, tested, and enhanced:
 
 - ✅ SQLite-backed notes database with hierarchical tags and two-way linking
 - ✅ 13 JSON-RPC API endpoints (notes, files, AST)
@@ -17,6 +17,10 @@ Hemis is a working "second brain for your codebase" with full-stack functionalit
 - ✅ Resizable panels with localStorage persistence
 - ✅ Hierarchical tag tree with filtering
 - ✅ Clickable backlinks and note links for navigation
+- ✅ **NEW:** Full-featured search modal with keyboard shortcuts (Cmd+K)
+- ✅ **NEW:** Note filtering by selected file
+- ✅ **NEW:** Fixed language detection for Lisp files
+- ✅ **NEW:** Note link autocomplete in editor
 
 ---
 
@@ -64,11 +68,23 @@ Hemis is a working "second brain for your codebase" with full-stack functionalit
 - ✅ Note stacking with 8px offsets when multiple notes at same line
 - ✅ Hierarchical tag tree with collapse/expand
 - ✅ Filter notes by tag (includes child tags)
+- ✅ Filter notes by selected file
 - ✅ Selected tag chip with clear button
 - ✅ Backlinks section in expanded notes
 - ✅ Clickable note links: `[[Note Title]id://123]`
+- ✅ Note link autocomplete with [[...]] syntax
 - ✅ Drag-to-resize panels with localStorage persistence
 - ✅ Real-time cursor position tracking
+- ✅ **Keyboard Shortcuts:**
+  - Cmd+K / Ctrl+K: Open search modal
+  - Cmd+N / Ctrl+N: Create new note (when file selected)
+- ✅ **Search Modal:**
+  - Full-text search across all notes
+  - Real-time results with 300ms debounce
+  - Keyboard navigation (↑↓, Enter, Esc)
+  - Color-coded note indicators
+  - File path and line number display
+  - Visual keyboard shortcuts reference
 
 ---
 

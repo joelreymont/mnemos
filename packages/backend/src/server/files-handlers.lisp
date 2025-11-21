@@ -29,11 +29,12 @@
   "Detect programming language from file extension"
   (let* ((extension (pathname-type file-path))
          (ext-string (when extension (string-downcase extension))))
-    (when ext-string
-      (loop for (lang . exts) in *language-extensions*
-            when (member ext-string exts :test #'string=)
-            return lang))
-    "text"))
+    (if ext-string
+        (or (loop for (lang . exts) in *language-extensions*
+                  when (member ext-string exts :test #'string=)
+                  return lang)
+            "text")
+        "text")))
 
 (defun directory-p (path)
   "Check if path is a directory"

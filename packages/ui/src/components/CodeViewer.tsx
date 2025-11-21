@@ -11,7 +11,7 @@ interface Note {
 
 interface CodeViewerProps {
   file?: {
-    path: string;
+    filePath: string;
     content: string;
     language: string;
   };
@@ -134,7 +134,7 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
   return (
     <div className="h-full w-full relative">
       <div className="absolute top-0 left-0 right-0 bg-gray-100 border-b px-4 py-2 text-sm text-gray-700 font-mono z-10">
-        {file.path}
+        {file.filePath}
       </div>
       <div className="pt-10 h-full">
         <Editor

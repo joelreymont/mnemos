@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { hemisApi } from './services/hemis-api';
 import { useNotes } from './hooks/useNotes';
 import { useFiles } from './hooks/useFiles';
@@ -7,6 +7,7 @@ import { CodeViewer } from './components/CodeViewer';
 import { Note } from './components/Note';
 import { NoteEditor } from './components/NoteEditor';
 import { TagTree } from './components/TagTree';
+import { SearchModal } from './components/SearchModal';
 import { extractAllTags, countNotesByTag, buildTagTree, noteMatchesTagFilter } from './utils/tags';
 import type { Note as NoteType, FileContent } from './types/hemis';
 
@@ -19,6 +20,7 @@ function App() {
   const [cursorPosition, setCursorPosition] = useState<{ line: number; column: number } | null>(null);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [showTagTree, setShowTagTree] = useState(true);
+  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
 
   // Panel widths for resizable panels
   const [leftPanelWidth, setLeftPanelWidth] = useState(() => {
@@ -31,7 +33,7 @@ function App() {
   });
   const [isResizing, setIsResizing] = useState<'left' | 'right' | null>(null);
 
-  const { notes, loading: notesLoading, error: notesError, loadNotes, createNote, updateNote, deleteNote } = useNotes();
+  const { notes, loading: notesLoading, error: notesError, loadNotes, createNote, updateNote, deleteNote, searchNotes } = useNotes();
   const { files, loading: filesLoading, error: filesError, loadFiles, loadFile } = useFiles();
 
   // Build tag tree from notes
@@ -41,16 +43,61 @@ function App() {
     return buildTagTree(allTags, counts);
   }, [notes]);
 
-  // Filter notes by selected tag
+  // Filter notes by selected file and tag
   const filteredNotes = useMemo(() => {
-    if (!selectedTag) return notes;
-    return notes.filter(note => noteMatchesTagFilter(note, selectedTag));
-  }, [notes, selectedTag]);
+    let filtered = notes;
+
+    // Filter by selected file
+    if (selectedFilePath) {
+      filtered = filtered.filter(note => note.filePath === selectedFilePath);
+    }
+
+    // Filter by selected tag
+    if (selectedTag) {
+      filtered = filtered.filter(note => noteMatchesTagFilter(note, selectedTag));
+    }
+
+    return filtered;
+  }, [notes, selectedFilePath, selectedTag]);
 
   // Handle tag selection
   const handleTagSelect = (tag: string) => {
     setSelectedTag(selectedTag === tag ? null : tag);
   };
+
+  // Handle search
+  const handleSearch = useCallback(async (query: string) => {
+    return await searchNotes(query);
+  }, [searchNotes]);
+
+  // Handle search result selection
+  const handleSearchSelect = (note: NoteType) => {
+    // Load the file if different
+    if (note.filePath !== selectedFilePath) {
+      handleFileSelect(note.filePath);
+    }
+    // Open note in editor
+    handleNoteEdit(note);
+  };
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Cmd+K or Ctrl+K for search
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setIsSearchModalOpen(true);
+      }
+      // Cmd+N or Ctrl+N for new note
+      if ((e.metaKey || e.ctrlKey) && e.key === 'n' && selectedFilePath) {
+        e.preventDefault();
+        handleCreateNote();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedFilePath]);
 
   // Handle panel resizing
   useEffect(() => {
@@ -173,7 +220,17 @@ function App() {
   };
 
   // Convert file tree for FileBrowser
-  const convertToFileTree = (files: any[]) => {
+  const convertToFileTree = (files: any[]): Array<{
+    name: string;
+    path: string;
+    type: 'file' | 'directory';
+    children?: Array<{
+      name: string;
+      path: string;
+      type: 'file' | 'directory';
+      children?: any;
+    }>;
+  }> => {
     return files.map(f => ({
       name: f.name || f.relativePath,
       path: f.path,
@@ -204,18 +261,30 @@ function App() {
           <span className="text-sm text-gray-500">Second Brain for Code</span>
         </div>
         <div className="flex items-center gap-4">
+          {/* Keyboard shortcuts hint */}
+          <div className="hidden md:flex items-center gap-3 text-xs text-gray-500">
+            <button
+              onClick={() => setIsSearchModalOpen(true)}
+              className="flex items-center gap-1 px-2 py-1 hover:bg-gray-100 rounded transition-colors"
+            >
+              <kbd className="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-xs font-mono">⌘K</kbd>
+              <span>Search</span>
+            </button>
+            {selectedFilePath && (
+              <button
+                onClick={handleCreateNote}
+                className="flex items-center gap-1 px-2 py-1 hover:bg-gray-100 rounded transition-colors"
+              >
+                <kbd className="px-1.5 py-0.5 bg-gray-100 border border-gray-300 rounded text-xs font-mono">⌘N</kbd>
+                <span>New Note</span>
+              </button>
+            )}
+          </div>
+
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 bg-green-500 rounded-full"></div>
             <span className="text-sm text-gray-600">Connected</span>
           </div>
-          {selectedFilePath && (
-            <button
-              onClick={handleCreateNote}
-              className="px-3 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600"
-            >
-              New Note
-            </button>
-          )}
         </div>
       </header>
 
@@ -251,7 +320,7 @@ function App() {
         <div className="flex-1 bg-white flex flex-col">
           <CodeViewer
             file={currentFile || undefined}
-            notes={notes}
+            notes={selectedFilePath ? notes.filter(n => n.filePath === selectedFilePath) : []}
             onASTNodeSelect={handleASTNodeSelect}
             onNoteClick={handleNoteClickFromOverlay}
           />
@@ -365,8 +434,17 @@ function App() {
             setEditingNote(null);
           }}
           suggestedPosition={cursorPosition || undefined}
+          onSearchNotes={handleSearch}
         />
       )}
+
+      {/* Search Modal */}
+      <SearchModal
+        isOpen={isSearchModalOpen}
+        onClose={() => setIsSearchModalOpen(false)}
+        onSearch={handleSearch}
+        onSelectNote={handleSearchSelect}
+      />
     </div>
   );
 }

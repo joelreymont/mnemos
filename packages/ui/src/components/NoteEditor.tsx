@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { NoteData } from './Note';
+import type { Note } from '../types/hemis';
 
 interface NoteEditorProps {
-  note?: Partial<NoteData>;
-  onSave: (note: Partial<NoteData>) => void;
+  note?: Partial<Note>;
+  onSave: (note: Partial<Note>) => void;
   onCancel: () => void;
-  onSearchNotes?: (query: string) => Promise<Array<{ id: number; title: string }>>;
+  suggestedPosition?: { line: number; column: number };
+  onSearchNotes?: (query: string) => Promise<Note[]>;
 }
 
 export const NoteEditor: React.FC<NoteEditorProps> = ({
@@ -16,18 +17,18 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
 }) => {
   const [title, setTitle] = useState(note?.title || '');
   const [content, setContent] = useState(note?.content || '');
-  const [color, setColor] = useState(note?.color || 'yellow');
+  const [color, setColor] = useState<'yellow' | 'pink' | 'blue' | 'green' | 'purple'>(note?.color || 'yellow');
   const [tags, setTags] = useState<string[]>(note?.tags || []);
   const [tagInput, setTagInput] = useState('');
 
   // Auto-complete state for [[note linking]]
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [suggestions, setSuggestions] = useState<Array<{ id: number; title: string }>>([]);
+  const [suggestions, setSuggestions] = useState<Note[]>([]);
   const [suggestionQuery, setSuggestionQuery] = useState('');
   const [cursorPos, setCursorPos] = useState(0);
   const contentRef = useRef<HTMLTextAreaElement>(null);
 
-  const colors = ['yellow', 'pink', 'blue', 'green', 'purple'];
+  const colors: Array<'yellow' | 'pink' | 'blue' | 'green' | 'purple'> = ['yellow', 'pink', 'blue', 'green', 'purple'];
 
   // Handle [[ detection for note linking
   const handleContentChange = async (value: string) => {
@@ -174,13 +175,12 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
                     color === c ? 'border-gray-800' : 'border-gray-300'
                   } bg-${c}-200`}
                   style={{
-                    backgroundColor: {
-                      yellow: '#fef08a',
-                      pink: '#fbcfe8',
-                      blue: '#bfdbfe',
-                      green: '#bbf7d0',
-                      purple: '#e9d5ff',
-                    }[c as keyof typeof colors],
+                    backgroundColor:
+                      c === 'yellow' ? '#fef08a' :
+                      c === 'pink' ? '#fbcfe8' :
+                      c === 'blue' ? '#bfdbfe' :
+                      c === 'green' ? '#bbf7d0' :
+                      c === 'purple' ? '#e9d5ff' : '#fef08a',
                   }}
                 />
               ))}
