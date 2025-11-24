@@ -14,8 +14,8 @@
 ;;; Backend lifecycle ---------------------------------------------------------
 
 (defparameter *backend-process* nil)
-(defparameter *backend-host* "127.0.0.1")
-(defparameter *backend-port* 7777)
+(defparameter *backend-host* (or (uiop:getenv "HEMIS_BACKEND_HOST") "127.0.0.1"))
+(defparameter *backend-port* (parse-integer (or (uiop:getenv "HEMIS_BACKEND_PORT") "7777")))
 
 (defun getenv (name)
   (uiop:getenv name))
@@ -38,9 +38,17 @@
 (defun backend-url ()
   (format nil "http://~A:~A" *backend-host* *backend-port*))
 
+(defun backend-available-p ()
+  "Return T if a backend responds on the configured host/port."
+  (handler-case
+      (let ((resp (dexador:get (format nil "~A/health" (backend-url)))))
+        (let ((parsed (jonathan:parse resp :as :plist)))
+          (string= (getf parsed :|status|) "ok")))
+    (error () nil)))
+
 (defun start-backend ()
   "Start the Hemis backend if it is not already running."
-  (unless *backend-process*
+  (unless (or *backend-process* (backend-available-p))
     (let* ((binary (backend-binary-path))
            (script (backend-script-path))
            (cmd (cond
