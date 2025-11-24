@@ -26,6 +26,9 @@
   (merge-pathnames "scripts/hemis-start.sh"
                    (truename (merge-pathnames ".." (uiop:getcwd)))))
 
+(defun backend-url ()
+  (format nil "http://~A:~A" *backend-host* *backend-port*))
+
 (defun start-backend ()
   "Start the Hemis backend if it is not already running."
   (unless *backend-process*
@@ -52,6 +55,18 @@
     (uiop:terminate-process *backend-process*)
     (setf *backend-process* nil)))
 
+(defun backend-json-rpc (method &optional (params nil))
+  "Call backend JSON-RPC over HTTP and return decoded result."
+  (let* ((payload (jonathan:to-json
+                   (list "jsonrpc" "2.0"
+                         "id" 1
+                         "method" method
+                         "params" params)))
+         (resp (dexador:post (format nil "~A/api/" (backend-url))
+                             :headers '(("Content-Type" . "application/json"))
+                             :content payload)))
+    (jonathan:parse resp :as :plist)))
+
 ;;; UI loading ---------------------------------------------------------------
 
 (defun built-ui-path ()
@@ -75,6 +90,37 @@
       (error ()
         (format nil "file://~A" (namestring index-path))))))
 
+(defun register-backend-handlers ()
+  "Expose backend commands to the JS bridge."
+  ;; General backend call: {method, params}
+  (register-handler "backend.call"
+                    (lambda (args)
+                      (let ((method (getf args :|method|))
+                            (params (getf args :|params|)))
+                        (handler-case
+                            (backend-json-rpc method params)
+                          (error (e)
+                            (list :|error| (format nil "~A" e)))))))
+  ;; Health check
+  (register-handler "backend.health"
+                    (lambda (_args)
+                      (declare (ignore _args))
+                      (handler-case
+                          (dexador:get (format nil "~A/health" (backend-url)))
+                        (error (e)
+                          (list :|status| "error" :|message| (format nil "~A" e)))))))
+
+(defun inject-lauri-globals (window)
+  "Inject helpers into the page so JS can detect Lauri host."
+  (let ((js "
+    window.HEMIS_LAURI = {
+      callBackend(payload) { return window.__LAURI__.invoke('backend.call', payload); },
+      health() { return window.__LAURI__.invoke('backend.health', {}); },
+      backendUrl: '%s'
+    };
+  "))
+    (eval-js window (format nil js (backend-url)))))
+
 ;;; Application bootstrap ----------------------------------------------------
 
 (defun start-hemis-app ()
@@ -84,12 +130,15 @@
 
   (let ((ui-url (resolve-ui-url)))
     (format t "[Hemis] Loading UI from ~A~%" ui-url)
+    (register-backend-handlers)
     (create-app :name "Hemis"
                 :window-title "Hemis"
                 :width 1280
                 :height 800
                 :url ui-url
                 :enable-dev-tools t)
+    (when-let (win (get-main-window))
+      (inject-lauri-globals win))
     (run-app)
     (stop-backend)))
 
