@@ -134,6 +134,28 @@ BODY       – should return either a string or a plist describing result."
       (error (e)
         (list :ok nil :text (princ-to-string e))))))
 
+(defmcp-tool
+  "lisp_compile" (args)
+  "Compile and run a Common Lisp form. Args: {\"form\": string}."
+  '(:type "object"
+    :properties (("form" . (:type "string"
+                           :description "A single Lisp form to compile and execute.")))
+    :required ("form"))
+  (let ((form-string (getf args :form)))
+    (handler-case
+        (let* ((form (read-from-string form-string))
+               (fn (compile nil `(lambda () ,form)))
+               (values-list (multiple-value-list (funcall fn)))
+               (printed (with-output-to-string (out)
+                          (loop for v in values-list
+                                for i from 0
+                                do (progn
+                                     (when (> i 0) (write-char #\Space out))
+                                     (prin1 v out))))))
+          (list :ok t :text printed))
+      (error (e)
+        (list :ok nil :text (princ-to-string e))))))
+
 ;;; --------------------------------------------------------------------------
 ;;; 4. Filesystem tools (for code editing via Codex)
 ;;; --------------------------------------------------------------------------

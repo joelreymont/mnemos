@@ -21,6 +21,7 @@
 - Fixed Lauri test runner: added ASDF central-registry push in `packages/lauri/run-test.sh` and corrected `make-ns-rect` to use foreign slot pointers so `./packages/lauri/run-test.sh` now succeeds (window is created and event loop starts/ends cleanly).
 - Backend build now loads MCP (and Slynk) into the saved binary via `packages/backend/build-binary.lisp`; MCP adds a `quit` tool to exit cleanly.
 - Slynk + MCP quickloaded and verified: piping a `tools/list` followed by `tools/call quit` through `sbcl --load packages/mcp/mcp-server.lisp --eval '(mcp-lisp:main)'` returns tool listings then shuts down (Slynk on port 4008).
+- Added `lisp_compile` MCP tool alongside `lisp_eval` to compile and execute Lisp forms over stdio; verified with piped JSON showing results `3` and `7` then clean quit.
 
 ---
 
