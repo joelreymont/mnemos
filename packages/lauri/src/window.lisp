@@ -91,9 +91,14 @@
 
 (defun show-window (window)
   "Show and activate a window"
-  (ns-window-make-key-and-order-front (window-nswindow window)
-                                      (cffi:null-pointer))
-  (format t "[Lauri] Window shown~%"))
+  (let ((nswindow (window-nswindow window)))
+    ;; Make key and order front
+    (ns-window-make-key-and-order-front nswindow (cffi:null-pointer))
+    ;; Order front regardless of other windows
+    (ns-window-order-front-regardless nswindow)
+    ;; Set to normal window level
+    (ns-window-set-level nswindow 0)
+    (format t "[Lauri] Window shown and ordered front~%")))
 
 (defun close-window (window)
   "Close a window"

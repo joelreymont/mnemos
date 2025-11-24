@@ -11,6 +11,13 @@
 
 (in-package :lauri)
 
+;; CRITICAL: Transform to foreground app and establish CGS connection
+(format t "[INFO] Transforming to foreground application...~%")
+(transform-to-foreground-application)
+
+(format t "[INFO] Establishing CoreGraphics window server connection...~%")
+(establish-cgs-connection)
+
 ;;; Backend lifecycle ---------------------------------------------------------
 
 (defparameter *backend-process* nil)

@@ -3,6 +3,50 @@
 
 (in-package :lauri)
 
+;;; Load required frameworks
+(cffi:define-foreign-library applicationservices
+  (t (:framework "ApplicationServices")))
+
+(cffi:use-foreign-library applicationservices)
+
+;;; CoreGraphics Session (CGS) private APIs for window server connection
+(cffi:defcfun ("CGSMainConnectionID" cgs-main-connection-id) :uint32)
+
+(cffi:defcfun ("CGSSetConnectionProperty" cgs-set-connection-property) :int
+  (connection :uint32)
+  (key :pointer)
+  (value :pointer))
+
+(defun establish-cgs-connection ()
+  "Explicitly establish CoreGraphics window server connection"
+  (let ((conn-id (cgs-main-connection-id)))
+    (format t "[Lauri] CGS Main Connection ID: ~A~%" conn-id)
+    (if (zerop conn-id)
+        (format t "[Lauri] WARNING: No CGS connection established!~%")
+        (format t "[Lauri] CGS connection established successfully~%"))
+    conn-id))
+
+;;; Process transformation for CLI-launched apps
+(cffi:defcfun ("GetCurrentProcess" get-current-process) :int
+  (psn :pointer))
+
+(cffi:defcfun ("TransformProcessType" transform-process-type) :int
+  (psn :pointer)
+  (type :uint32))
+
+(defun transform-to-foreground-application ()
+  "Transform process to foreground application (required for CLI launch)"
+  (cffi:with-foreign-objects ((psn :uint64))
+    ;; ProcessSerialNumber is a simple 64-bit value on modern macOS
+    (let ((result1 (get-current-process psn)))
+      (format t "[Lauri] GetCurrentProcess result: ~A~%" result1)
+      ;; kProcessTransformToForegroundApplication = 1
+      (let ((result2 (transform-process-type psn 1)))
+        (format t "[Lauri] TransformProcessType result: ~A~%" result2)
+        (if (zerop result2)
+            (format t "[Lauri] Successfully transformed process to foreground application~%")
+            (format t "[Lauri] WARNING: TransformProcessType failed with code: ~A~%" result2))))))
+
 ;;; NSApplication - the main application object
 (defun ns-application-shared-application ()
   "Get the shared NSApplication instance"
@@ -75,6 +119,14 @@
   "Check if window is visible"
   (not (zerop (objc-msg-send-0 window (objc-sel "isVisible") :int))))
 
+(defun ns-window-order-front-regardless (window)
+  "Order window to front regardless of other windows"
+  (@ window :orderFrontRegardless))
+
+(defun ns-window-set-level (window level)
+  "Set window level (0=normal, 3=floating, 5=modal)"
+  (objc-msg-send-1 window (objc-sel "setLevel:") :long level :void))
+
 (defun ns-window-set-min-size (window width-val height-val)
   "Set the minimum window size"
   (cffi:with-foreign-object (size '(:struct ns-size))
@@ -117,3 +169,44 @@
     ;; frame is an NSRect, extract height
     ;; This is simplified - in real code we'd properly access the struct
     1080.0)) ; Default for now, should be extracted from frame
+
+;;; NSRunningApplication - for proper app activation
+(defun ns-running-application-current-application ()
+  "Get the current running application"
+  (@ (objc-class "NSRunningApplication") :currentApplication))
+
+(defun ns-running-application-activate-with-options (app options)
+  "Activate the running application with options
+   Options: 1 = NSApplicationActivateIgnoringOtherApps"
+  (objc-msg-send-1 app (objc-sel "activateWithOptions:") :unsigned-long options :int))
+
+;;; NSEvent - for processing events
+(defun ns-event-other-event-with-type (type location modifiers timestamp window-num context subtype data1 data2)
+  "Create an event (simplified signature)"
+  (declare (ignore type location modifiers timestamp window-num context subtype data1 data2))
+  (cffi:null-pointer))
+
+(defun ns-application-next-event-matching-mask (app mask until-date in-mode dequeue)
+  "Get the next event matching mask"
+  (objc-msg-send-4 app (objc-sel "nextEventMatchingMask:untilDate:inMode:dequeue:")
+                   :unsigned-long mask
+                   id until-date
+                   id in-mode
+                   :int (lisp-bool-to-objc dequeue)
+                   id))
+
+(defun ns-application-send-event (app event)
+  "Send an event to the application"
+  (@ app "sendEvent:" event))
+
+(defun ns-application-update-windows (app)
+  "Update all windows"
+  (@ app :updateWindows))
+
+(defun ns-application-set-presentation-options (app options)
+  "Set presentation options (4=autoHideDock, 2=autoHideMenuBar, 0=default)"
+  (objc-msg-send-1 app (objc-sel "setPresentationOptions:") :unsigned-long options :void))
+
+(defun ns-application-unhide (app sender)
+  "Unhide the application"
+  (@ app "unhide:" sender))

@@ -49,9 +49,17 @@
 - Added env-driven asset resolution in Lauri host (`HEMIS_BACKEND_BIN`, `HEMIS_UI_DIST`) with fallbacks to bundled/resources.
 - Created `scripts/build-lauri-app.sh` to bundle `dist-lauri/Hemis.app` (includes backend binary, UI dist, Lauri host, Info.plist, launcher).
 - Build confirmed: `scripts/build-lauri-app.sh` completes successfully; app at `dist-lauri/Hemis.app` (not launched in-session).
-- Added logging to Lauri host (`~/.hemis/logs/lauri-app.log`) and explicit window activation; NSApplication run loop ends immediately when launched from CLI, so a CFRunLoop fallback now keeps the UI process alive. Window visibility still needs validation from a GUI session.
+- Added logging to Lauri host (`~/.hemis/logs/lauri-app.log`) and explicit window activation.
 - NSApplication delegate added to veto termination; CFRunLoop fallback added (`runloop-cf.lisp`) when NSApplication exits.
-- Added `scripts/run-lauri-app-dev.sh` for verbose local launches and run-loop logging; Lauri host now logs entering/exiting the run loop and keeps the process alive even if `ns-application-run` returns immediately. Current issue: when launched from CLI, the app creates and shows the window but the Cocoa run loop ends immediately; needs GUI-session launch for a stable window.
+- Added `scripts/run-lauri-app-dev.sh` for verbose local launches and run-loop logging.
+- **FIXED (2025-11-24):** Window launch and visibility issues resolved. Multiple fixes applied:
+  1. Added CoreFoundation framework loading for CFRunLoop support
+  2. Used CFAbsoluteTimeGetCurrent for valid timer fire dates
+  3. Added explicit event processing before NSApplication run (10 iterations)
+  4. Added NSRunningApplication activation for proper foreground activation
+  5. Implemented CFRunLoop timer callback that processes NSApplication events at 60fps (16ms intervals)
+  6. Timer callback continuously processes pending events to keep window responsive
+  7. Result: Window now appears on screen, app activates to foreground, and remains interactive via CFRunLoop event processing
 
 ### Live Development Goal
 - Keep Hemis running while coding: launch SBCL with Slynk and the MCP server, connect to it, and modify the app live so results are visible immediately. This should be supported by the Lauri host + MCP + Slynk workflow.

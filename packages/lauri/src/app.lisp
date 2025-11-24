@@ -96,13 +96,34 @@
         ;; Add to app windows list
         (push window (app-windows app))
 
-        ;; Show the window
-        (show-window window)
+        ;; Set activation policy FIRST
+        (ns-application-set-activation-policy nsapp 0)
+
         ;; Mark app as launched
         (@ nsapp :finishLaunching)
+
+        ;; Unhide and activate
+        (ns-application-unhide nsapp (cffi:null-pointer))
         (ns-application-activate-ignoring-other-apps nsapp t)
 
-        (log-info "Application created")
+        ;; Show the window
+        (show-window window)
+
+        ;; Process initial events to make window appear
+        (dotimes (i 20)
+          (let ((event (ns-application-next-event-matching-mask
+                        nsapp
+                        #xFFFFFFFF  ; NSEventMaskAny
+                        (cffi:null-pointer)  ; no wait
+                        (cffi:null-pointer)  ; default mode
+                        t)))  ; dequeue
+            (unless (cffi:null-pointer-p event)
+              (ns-application-send-event nsapp event))))
+
+        ;; Force final activation
+        (ns-application-activate-ignoring-other-apps nsapp t)
+
+        (log-info "Application created with window activated and events processed")
         app))))
 
 ;;; Run the application event loop
@@ -119,9 +140,6 @@
     (ns-application-set-activation-policy (app-nsapp app) 0)
     (ns-application-activate-ignoring-other-apps (app-nsapp app) t)
 
-    ;; Activate the application
-    (ns-application-activate-ignoring-other-apps (app-nsapp app) t)
-
     ;; Mark as ready and run ready hooks
     (setf (app-ready app) t)
     (dolist (hook *ready-hooks*)
@@ -133,8 +151,29 @@
     (log-info "Application ready")
     (log-info "Press Cmd+Q to quit")
 
+    ;; Process pending events to let window appear
+    (log-info "Processing pending events to display window")
+    (dotimes (i 10)
+      (let ((event (ns-application-next-event-matching-mask
+                    (app-nsapp app)
+                    #xFFFFFFFF  ; NSEventMaskAny
+                    (cffi:null-pointer)  ; no wait
+                    (cffi:null-pointer)  ; default mode
+                    t)))  ; dequeue
+        (unless (cffi:null-pointer-p event)
+          (ns-application-send-event (app-nsapp app) event))))
+
+    ;; Force window update
+    (ns-application-update-windows (app-nsapp app))
+
+    ;; Use NSRunningApplication for stronger activation
+    (log-info "Activating application to foreground")
+    (let ((running-app (ns-running-application-current-application)))
+      (ns-running-application-activate-with-options running-app 1))
+
+    (log-info "Attempting to start NSApplication run loop")
     ;; Run the event loop
-    ;; This blocks until user quits
+    ;; This blocks until user quits or exits immediately (CLI launch)
     (ns-application-run (app-nsapp app))
 
     (log-warn "Application event loop ended")))
