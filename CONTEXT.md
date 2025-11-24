@@ -45,6 +45,11 @@
   - Add app bundle script for macOS using Lauri + backend binary + dist assets.
   - Remove Electron from release path after Lauri bundle is validated.
 
+### Latest Progress (2025-11-24)
+- Added env-driven asset resolution in Lauri host (`HEMIS_BACKEND_BIN`, `HEMIS_UI_DIST`) with fallbacks to bundled/resources.
+- Created `scripts/build-lauri-app.sh` to bundle `dist-lauri/Hemis.app` (includes backend binary, UI dist, Lauri host, Info.plist, launcher).
+- Build confirmed: `scripts/build-lauri-app.sh` completes successfully; app at `dist-lauri/Hemis.app` (not launched in-session).
+
 ## Quick Resume
 
 To resume this session:
