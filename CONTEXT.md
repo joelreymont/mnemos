@@ -23,6 +23,7 @@
 - Slynk + MCP quickloaded and verified: piping a `tools/list` followed by `tools/call quit` through `sbcl --load packages/mcp/mcp-server.lisp --eval '(mcp-lisp:main)'` returns tool listings then shuts down (Slynk on port 4008).
 - Added `lisp_compile` MCP tool alongside `lisp_eval` to compile and execute Lisp forms over stdio; verified with piped JSON showing results `3` and `7` then clean quit.
 - Added Lauri host entrypoint (`packages/lauri/hemis-app.lisp`) that starts the backend (binary or `scripts/hemis-start.sh`), loads the UI (prefers dev server, else `packages/ui/dist/index.html`), and runs the WKWebView shell; launch via `scripts/run-lauri-app.sh`. UI load not yet manually exercised in this session.
+- UI API client now detects Lauri (`window.HEMIS_LAURI`) and routes backend JSON-RPC calls and health checks through the Lauri bridge when present, falling back to HTTP otherwise.
 
 ---
 

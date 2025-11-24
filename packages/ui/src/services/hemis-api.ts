@@ -1,4 +1,13 @@
 // HTTP-based JSON-RPC client for Hemis backend
+declare global {
+  interface Window {
+    HEMIS_LAURI?: {
+      callBackend: (payload: { method: string; params?: any }) => Promise<any>;
+      health: () => Promise<any>;
+      backendUrl: string;
+    };
+  }
+}
 
 interface JsonRpcRequest {
   jsonrpc: '2.0';
@@ -33,7 +42,22 @@ export class HemisApiClient {
       id: ++this.requestId,
     };
 
+    const useLauri = typeof window !== 'undefined' && window.HEMIS_LAURI;
+
     try {
+      if (useLauri) {
+        const data = await window.HEMIS_LAURI!.callBackend({
+          method: request.method,
+          params: request.params,
+        });
+        if (data?.error) {
+          throw new Error(
+            `JSON-RPC error ${data.error.code ?? ''}: ${data.error.message ?? data.error}`
+          );
+        }
+        return (data?.result ?? data) as T;
+      }
+
       const response = await fetch(this.url, {
         method: 'POST',
         headers: {
@@ -41,10 +65,6 @@ export class HemisApiClient {
         },
         body: JSON.stringify(request),
       });
-
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
 
       const data: JsonRpcResponse<T> = await response.json();
 
@@ -145,6 +165,12 @@ export class HemisApiClient {
   // Health check
   async healthCheck() {
     try {
+      if (typeof window !== 'undefined' && window.HEMIS_LAURI) {
+        const res = await window.HEMIS_LAURI.health();
+        if (res?.status === 'ok') return true;
+        if (res?.jsonrpc === '2.0' && res?.result?.status === 'ok') return true;
+        return false;
+      }
       const response = await fetch(this.url.replace('/api/', '/health'));
       if (!response.ok) return false;
       const data = await response.json();
