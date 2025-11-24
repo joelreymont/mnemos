@@ -18,7 +18,7 @@
         (host (or (uiop:getenv "HEMIS_SERVER_HOST") "127.0.0.1")))
 
     (format t "Server will start on http://~A:~D~%" host port)
-    (format t "Logs: ~/.hemis/logs/hemis.log~%")
+    (format t "Logs: ~~/.hemis/logs/hemis.log~%")
     (format t "Database: ~/.hemis/notes.db~%")
     (format t "~%")
 

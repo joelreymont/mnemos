@@ -125,14 +125,15 @@
 
 (defun inject-lauri-globals (window)
   "Inject helpers into the page so JS can detect Lauri host."
-  (let ((js "
+  (let* ((js-template "
     window.HEMIS_LAURI = {
       callBackend(payload) { return window.__LAURI__.invoke('backend.call', payload); },
       health() { return window.__LAURI__.invoke('backend.health', {}); },
-      backendUrl: '%s'
+      backendUrl: '~A'
     };
-  "))
-    (eval-js window (format nil js (backend-url)))))
+  ")
+         (js (format nil js-template (backend-url))))
+    (eval-js window js)))
 
 ;;; Application bootstrap ----------------------------------------------------
 
@@ -150,8 +151,9 @@
                 :height 800
                 :url ui-url
                 :enable-dev-tools t)
-    (when-let (win (get-main-window))
-      (inject-lauri-globals win))
+    (let ((win (get-main-window)))
+      (when win
+        (inject-lauri-globals win)))
     (run-app)
     (stop-backend)))
 
