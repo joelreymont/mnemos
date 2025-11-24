@@ -162,7 +162,9 @@
     (let ((win (get-main-window)))
       (when win
         (inject-lauri-globals win)))
+    (format t "[Hemis] Entering run loop~%")
     (run-app)
+    (format t "[Hemis] Run loop exited~%")
     (stop-backend)))
 
 ;;; Entry point --------------------------------------------------------------
