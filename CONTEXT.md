@@ -49,6 +49,8 @@
 - Added env-driven asset resolution in Lauri host (`HEMIS_BACKEND_BIN`, `HEMIS_UI_DIST`) with fallbacks to bundled/resources.
 - Created `scripts/build-lauri-app.sh` to bundle `dist-lauri/Hemis.app` (includes backend binary, UI dist, Lauri host, Info.plist, launcher).
 - Build confirmed: `scripts/build-lauri-app.sh` completes successfully; app at `dist-lauri/Hemis.app` (not launched in-session).
+- Added logging to Lauri host (`~/.hemis/logs/lauri-app.log`) and explicit window activation; NSApplication run loop ends immediately when launched from CLI, so a CFRunLoop fallback now keeps the UI process alive. Window visibility still needs validation from a GUI session.
+- NSApplication delegate added to veto termination; CFRunLoop fallback added (`runloop-cf.lisp`) when NSApplication exits.
 - Added `scripts/run-lauri-app-dev.sh` for verbose local launches and run-loop logging; Lauri host now logs entering/exiting the run loop and keeps the process alive even if `ns-application-run` returns immediately. Current issue: when launched from CLI, the app creates and shows the window but the Cocoa run loop ends immediately; needs GUI-session launch for a stable window.
 
 ### Live Development Goal
