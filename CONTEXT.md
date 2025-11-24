@@ -27,6 +27,24 @@
 
 ---
 
+## Lauri Migration Plan (Electron replacement)
+
+- Goal: Replace Electron with Lauri (Lisp WKWebView) while reusing the existing Vite UI and backend.
+- Host responsibilities:
+  - Create WKWebView window and load UI (dev server first, otherwise `packages/ui/dist/index.html`).
+  - Start/stop backend (binary or `scripts/hemis-start.sh`), expose backend health.
+  - Provide IPC bridge (`window.HEMIS_LAURI`) for JSON-RPC calls and status.
+- UI changes:
+  - Detect `window.HEMIS_LAURI` and route all backend calls via the bridge; fall back to HTTP for browser use.
+  - Keep assets static; no Electron-specific APIs.
+- Packaging/build:
+  - Build backend binary, build UI (`npm run build`), then launch/bundle Lauri app (future: macOS .app bundler).
+  - Provide dev mode (`cargo tauri` equivalent) via `scripts/run-lauri-app.sh` loading dev server.
+- Next actions:
+  - Exercise Lauri host with built UI to validate IPC end-to-end.
+  - Add app bundle script for macOS using Lauri + backend binary + dist assets.
+  - Remove Electron from release path after Lauri bundle is validated.
+
 ## Quick Resume
 
 To resume this session:
