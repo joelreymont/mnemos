@@ -37,10 +37,23 @@
   (jonathan:to-json obj))
 
 (defun jget (object key)
-  "Get value for KEY (string) from an alist / hash with string keys."
-  (etypecase object
-    (hash-table (gethash key object))
-    (list (cdr (assoc key object :test #'string=)))))
+  "Get value for KEY (string) from plist/alist/hash with string or keyword keys."
+  (let* ((key-string (etypecase key
+                       (string key)
+                       (symbol (symbol-name key))))
+         (keyword (intern key-string :keyword))
+         (bar-key (find-symbol key-string :keyword)))
+    (cond
+      ((hash-table-p object)
+       (or (gethash key object)
+           (gethash keyword object)
+           (and bar-key (gethash bar-key object))))
+      ((listp object)
+       (let ((alist-p (and (consp object) (consp (first object)))))
+         (or (getf object keyword)
+             (and bar-key (getf object bar-key))
+             (and alist-p (cdr (assoc key-string object :test #'string=))))))
+      (t nil))))
 
 ;;; --------------------------------------------------------------------------
 ;;; 2. Tool registry + macro
@@ -53,6 +66,11 @@
   handler)      ;; function: plist-of-args → result plist/string
 
 (defparameter *tools* (make-hash-table :test 'equal))
+(defparameter *mcp-quit* nil)
+
+(defun request-quit ()
+  "Mark the MCP loop for shutdown after responding."
+  (setf *mcp-quit* t))
 
 (defun register-tool (name description schema handler)
   (setf (gethash name *tools*)
@@ -203,7 +221,15 @@ BODY       – should return either a string or a plist describing result."
         (funcall (intern "RELOAD-UI" "HEMIS"))
         (list :ok t :text "Hemis UI reloaded."))
     (error (e)
-      (list :ok nil :text (format nil "hemis_reload_ui error: ~A" e))))))
+      (list :ok nil :text (format nil "hemis_reload_ui error: ~A" e)))))
+
+(defmcp-tool
+  "quit" (args)
+  "Gracefully shut down the MCP server. Args: {}."
+  '(:type "object" :properties () :required ())
+  (declare (ignore args))
+  (request-quit)
+  (list :ok t :text "Shutting down MCP server."))
 
 (defmcp-tool
   "hemis_apply_patch" (args)
@@ -266,14 +292,26 @@ Args: {\"path\": string, \"patch\": string}. (PATCH logic is a stub for now.)"
   "Handle tools/call. PARAMS is decoded JSON (alist/hash)."
   (let* ((name   (jget params "name"))
          (args   (or (jget params "arguments") '()))
+         (args-list (cond
+                      ((hash-table-p args)
+                       (loop for k being the hash-keys of args
+                             using (hash-value v)
+                             collect (cons k v)))
+                      ((and (listp args) (every #'consp args))
+                       args)
+                      ((listp args)
+                       (loop for (k v) on args by #'cddr
+                             collect (cons k v)))
+                      (t '())))
          (tool   (gethash name *tools*)))
     (if (null tool)
         (list "content"
               (list (list "type" "text"
                           "text" (format nil "Unknown tool ~A" name))))
         (let* ((plist-args
-                 (loop for (k . v) in args
-                       append (list (intern (string-upcase k) :keyword) v)))
+                 (loop for (k . v) in args-list
+                       for key-str = (if (symbolp k) (symbol-name k) (princ-to-string k))
+                       append (list (intern (string-upcase key-str) :keyword) v)))
                (raw-result (funcall (tool-handler tool) plist-args))
                (content    (plist->text-content
                             (if (stringp raw-result)
@@ -312,7 +350,9 @@ Args: {\"path\": string, \"patch\": string}. (PATCH logic is a stub for now.)"
                  (resp  (handle-request req)))
             (write-string resp *standard-output*)
             (write-char #\Newline *standard-output*)
-            (finish-output *standard-output*)))
+            (finish-output *standard-output*)
+            (when *mcp-quit*
+              (return))))
       (error (e)
         (format *error-output* "MCP error: ~A~%" e)))))
 
@@ -334,4 +374,5 @@ Args: {\"path\": string, \"patch\": string}. (PATCH logic is a stub for now.)"
 (defun main ()
   "Entry point for Codex MCP. Starts Slynk, then MCP stdio loop."
   (start-slynk :port 4008 :dont-close t)
-  (mcp-main-loop))
+  (mcp-main-loop)
+  (sb-ext:exit :code 0))

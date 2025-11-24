@@ -19,6 +19,8 @@
 - UI currently hard-codes `/Users/joel/Work/hemis/packages/backend/src` as the initial project path in `packages/ui/src/App.tsx`; this prevents browsing other projects without code changes.
 - UI components contain emoji icons (e.g., warning icon in `App.tsx`, note/tag icons in CodeViewer/TagTree). Repository instructions require removing emojis from code and docs; cleanup is pending.
 - Fixed Lauri test runner: added ASDF central-registry push in `packages/lauri/run-test.sh` and corrected `make-ns-rect` to use foreign slot pointers so `./packages/lauri/run-test.sh` now succeeds (window is created and event loop starts/ends cleanly).
+- Backend build now loads MCP (and Slynk) into the saved binary via `packages/backend/build-binary.lisp`; MCP adds a `quit` tool to exit cleanly.
+- Slynk + MCP quickloaded and verified: piping a `tools/list` followed by `tools/call quit` through `sbcl --load packages/mcp/mcp-server.lisp --eval '(mcp-lisp:main)'` returns tool listings then shuts down (Slynk on port 4008).
 
 ---
 
