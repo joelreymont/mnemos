@@ -92,8 +92,8 @@
     ((and (getenv "HEMIS_UI_DIST")
           (probe-file (getenv "HEMIS_UI_DIST")))
      (probe-file (getenv "HEMIS_UI_DIST")))
-    (t (merge-pathnames "packages/ui/dist/index.html"
-                        (truename (merge-pathnames ".." (uiop:getcwd)))))))
+    (t (merge-pathnames "../ui/dist/index.html"
+                        (truename (uiop:getcwd))))))
 
 (defun dev-ui-url ()
   "Return the dev server URL for the UI."
@@ -104,9 +104,8 @@
   (let ((dev-url (dev-ui-url))
         (index-path (built-ui-path)))
     (handler-case
-        (multiple-value-bind (_status _headers)
-            (dexador:get dev-url :method :head)
-          (declare (ignore _status _headers))
+        (progn
+          (dexador:head dev-url)
           dev-url)
       (error ()
         (format nil "file://~A" (namestring index-path))))))
