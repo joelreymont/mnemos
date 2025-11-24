@@ -144,20 +144,6 @@
          (js (format nil js-template (backend-url))))
     (eval-js window js)))
 
-(defun start-visibility-poller (window)
-  "Periodically ensure the main window stays visible and frontmost."
-  (bt:make-thread
-   (lambda ()
-     (loop
-       (sleep 5)
-       (let ((visible (window-visible-p window)))
-         (log-info "Window visibility: ~A" visible)
-         (unless visible
-           (log-warn "Window not visible, re-centering and showing")
-           (ns-window-center (window-nswindow window))
-           (show-window window)))))
-   :name "lauri-window-visibility"))
-
 ;;; Application bootstrap ----------------------------------------------------
 
 (defun start-hemis-app ()
@@ -177,7 +163,10 @@
     (let ((win (get-main-window)))
       (when win
         (inject-lauri-globals win)
-        (start-visibility-poller win)))
+        ;; Force window front/visible
+        (ns-window-center (window-nswindow win))
+        (show-window win)
+        (ns-application-activate-ignoring-other-apps (app-nsapp *app*) t)))
     (log-info "Entering run loop")
     (run-app)
     ;; If the app loop returns immediately (e.g., non-GUI invocation), keep alive
