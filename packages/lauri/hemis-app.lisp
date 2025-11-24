@@ -57,18 +57,18 @@
                   ((probe-file script)
                    (list "bash" (namestring script)))
                   (t (error "No backend binary or start script found.")))))
-      (format t "[Hemis] Starting backend (~A) on ~A:~A~%" (first cmd) *backend-host* *backend-port*)
+      (log-info "Starting backend (~A) on ~A:~A" (first cmd) *backend-host* *backend-port*)
       (setf *backend-process*
             (uiop:launch-program cmd
                                  :output *standard-output*
                                  :error-output *error-output*))
       (sleep 1)
-      (format t "[Hemis] Backend started (pid ~A)~%" (uiop:process-info-pid *backend-process*)))))
+      (log-info "Backend started (pid ~A)" (uiop:process-info-pid *backend-process*)))))
 
 (defun stop-backend ()
   "Stop the Hemis backend if we started it."
   (when *backend-process*
-    (format t "[Hemis] Stopping backend (pid ~A)~%" (uiop:process-info-pid *backend-process*))
+    (log-info "Stopping backend (pid ~A)" (uiop:process-info-pid *backend-process*))
     (uiop:terminate-process *backend-process*)
     (setf *backend-process* nil)))
 
@@ -108,7 +108,9 @@
           (dexador:head dev-url)
           dev-url)
       (error ()
-        (format nil "file://~A" (namestring index-path))))))
+        (let ((file-url (format nil "file://~A" (namestring index-path))))
+          (log-warn "Dev server not reachable, using ~A" file-url)
+          file-url)))))
 
 (defun register-backend-handlers ()
   "Expose backend commands to the JS bridge."
@@ -150,7 +152,7 @@
   (start-backend)
 
   (let ((ui-url (resolve-ui-url)))
-    (format t "[Hemis] Loading UI from ~A~%" ui-url)
+    (log-info "Loading UI from ~A" ui-url)
     (register-backend-handlers)
     (create-app :name "Hemis"
                 :window-title "Hemis"
@@ -161,10 +163,11 @@
     (let ((win (get-main-window)))
       (when win
         (inject-lauri-globals win)))
-    (format t "[Hemis] Entering run loop~%")
+    (log-info "Entering run loop")
     (run-app)
+    ;; If the app loop returns immediately (e.g., non-GUI invocation), keep alive
     (keep-alive-loop)
-    (format t "[Hemis] Run loop exited~%")
+    (log-warn "Run loop exited; keep-alive loop engaged")
     (stop-backend)))
 
 ;;; Entry point --------------------------------------------------------------

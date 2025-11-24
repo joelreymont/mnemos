@@ -5,4 +5,7 @@
 
 (defun keep-alive-loop ()
   "Run a simple keep-alive loop to prevent premature exit."
-  (loop (sleep 1)))
+  (log-warn "Keep-alive loop active (waiting for GUI run loop)")
+  (loop
+    (sleep 5)
+    (log-info "Keep-alive heartbeat")))

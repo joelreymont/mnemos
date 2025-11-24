@@ -22,6 +22,7 @@
      (:file "objc")          ; Objective-C runtime bindings
      (:file "foundation")    ; NSString, NSBundle, etc.
      (:file "cocoa")         ; NSApplication, NSWindow
+     (:file "logger")        ; Simple logging helper
      (:file "webkit")        ; WKWebView
      (:file "bridge")        ; JavaScript <-> Lisp bridge
      (:file "window")        ; Window management

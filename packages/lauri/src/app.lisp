@@ -70,9 +70,13 @@
   (unless app
     (error 'lauri-error :message "No application created. Call create-app first."))
 
-  (format t "[Lauri] Starting application event loop~%")
+  (log-info "Starting application event loop")
 
   (with-autorelease-pool
+    ;; Ensure activation policy is regular and app becomes active
+    (ns-application-set-activation-policy (app-nsapp app) 0)
+    (ns-application-activate-ignoring-other-apps (app-nsapp app) t)
+
     ;; Activate the application
     (ns-application-activate-ignoring-other-apps (app-nsapp app) t)
 
@@ -82,16 +86,16 @@
       (handler-case
           (funcall hook)
         (error (e)
-          (format t "[Lauri] Error in ready hook: ~A~%" e))))
+          (log-error "Error in ready hook: ~A" e))))
 
-    (format t "[Lauri] Application ready~%")
-    (format t "[Lauri] Press Cmd+Q to quit~%")
+    (log-info "Application ready")
+    (log-info "Press Cmd+Q to quit")
 
     ;; Run the event loop
     ;; This blocks until user quits
     (ns-application-run (app-nsapp app))
 
-    (format t "[Lauri] Application event loop ended~%")))
+    (log-warn "Application event loop ended")))
 
 ;;; Quit the application
 (defun quit-app (&optional (app *app*))
