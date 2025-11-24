@@ -34,53 +34,60 @@
                               +ns-window-style-resizable+))
            (nswindow (ns-window-alloc)))
 
-      ;; Initialize the window
-      (ns-window-init-with-content-rect nswindow frame style-mask 2 nil)
-      (ns-window-set-title nswindow title)
+      (unwind-protect
+           (progn
+             ;; Initialize the window
+             (ns-window-init-with-content-rect nswindow frame style-mask 2 nil)
+             (ns-window-set-title nswindow title)
 
-      ;; Set minimum size
-      (ns-window-set-min-size nswindow min-width min-height)
+             ;; Set minimum size
+             (ns-window-set-min-size nswindow min-width min-height)
 
-      ;; Center if requested
-      (when center
-        (ns-window-center nswindow))
+             ;; Center if requested
+             (when center
+               (ns-window-center nswindow))
 
-      ;; Create webview
-      (let* ((content-rect (@ (ns-window-content-view nswindow) :bounds))
-             (webview (create-webview content-rect
-                                     :enable-dev-tools enable-dev-tools)))
+             ;; Create webview
+             (let* ((webview-frame (make-ns-rect 0 0 width height))
+                    (webview (unwind-protect
+                                 (create-webview webview-frame
+                                                 :enable-dev-tools enable-dev-tools)
+                               (when webview-frame
+                                 (cffi:foreign-free webview-frame)))))
 
-        ;; Configure webview for bridge communication
-        (let* ((config (@ webview :configuration))
-               (controller (wk-webview-configuration-user-content-controller config)))
+               ;; Configure webview for bridge communication
+               (let* ((config (@ webview :configuration))
+                      (controller (wk-webview-configuration-user-content-controller config)))
 
-          ;; Create message handler
-          (let ((message-handler (create-message-handler-instance nswindow)))
+                 ;; Create message handler
+                 (let ((message-handler (create-message-handler-instance nswindow)))
 
-            ;; Register the message handler for 'lauri' messages
-            (wk-user-content-controller-add-script-message-handler
-             controller message-handler "lauri")
+                   ;; Register the message handler for 'lauri' messages
+                   (wk-user-content-controller-add-script-message-handler
+                    controller message-handler "lauri")
 
-            ;; Inject bridge JavaScript
-            (inject-bridge-script webview "lauri")
+                   ;; Inject bridge JavaScript
+                   (inject-bridge-script webview "lauri")
 
-            ;; Add webview to window
-            (ns-window-set-content-view nswindow webview)
+                   ;; Add webview to window
+                   (ns-window-set-content-view nswindow webview)
 
-            ;; Create window structure
-            (let ((window (make-window :nswindow nswindow
-                                      :webview webview
-                                      :title title
-                                      :width width
-                                      :height height
-                                      :url url
-                                      :message-handler message-handler)))
+                   ;; Create window structure
+                   (let ((window (make-window :nswindow nswindow
+                                             :webview webview
+                                             :title title
+                                             :width width
+                                             :height height
+                                             :url url
+                                             :message-handler message-handler)))
 
-              ;; Load the URL
-              (window-load-url window url)
+                     ;; Load the URL
+                     (window-load-url window url)
 
-              (format t "[Lauri] Window created successfully~%")
-              window)))))))
+                     (format t "[Lauri] Window created successfully~%")
+                     window)))))
+        (when frame
+          (cffi:foreign-free frame))))))
 
 (defun show-window (window)
   "Show and activate a window"
@@ -101,10 +108,14 @@
 (defun set-window-size (window width height)
   "Set the size of a window"
   (let ((frame (make-ns-rect 0 0 width height)))
-    (objc-msg-send-2 (window-nswindow window) (objc-sel "setFrame:display:")
-                     :pointer frame :int 1 :void)
-    (setf (window-width window) width
-          (window-height window) height)))
+    (unwind-protect
+         (progn
+           (objc-msg-send-2 (window-nswindow window) (objc-sel "setFrame:display:")
+                            :pointer frame :int 1 :void)
+           (setf (window-width window) width
+                 (window-height window) height))
+      (when frame
+        (cffi:foreign-free frame)))))
 
 (defun window-load-url (window url)
   "Load a URL in the window's webview

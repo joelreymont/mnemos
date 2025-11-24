@@ -1,6 +1,6 @@
 # Hemis Development Session Context
 
-**Last Updated:** 2025-11-21 (Evening Session)
+**Last Updated:** 2025-11-24
 **Session ID:** Production Improvements & Bug Fixes
 **Current Phase:** ✅ **PRODUCTION READY** - All Core Features Working + Search UI + Keyboard Shortcuts
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
@@ -10,6 +10,15 @@
 - Backend: `./scripts/hemis-start.sh` (http://127.0.0.1:7777)
 - Frontend: `cd packages/ui && npm run dev` (http://localhost:5173)
 - See STATUS.md for complete system overview
+
+---
+
+## Latest Session Notes (2025-11-24)
+
+- Ran `./scripts/verify-all-tests.sh` → All 10 suites (172 tests) passing with SBCL 2.5.9.
+- UI currently hard-codes `/Users/joel/Work/hemis/packages/backend/src` as the initial project path in `packages/ui/src/App.tsx`; this prevents browsing other projects without code changes.
+- UI components contain emoji icons (e.g., warning icon in `App.tsx`, note/tag icons in CodeViewer/TagTree). Repository instructions require removing emojis from code and docs; cleanup is pending.
+- Fixed Lauri test runner: added ASDF central-registry push in `packages/lauri/run-test.sh` and corrected `make-ns-rect` to use foreign slot pointers so `./packages/lauri/run-test.sh` now succeeds (window is created and event loop starts/ends cleanly).
 
 ---
 

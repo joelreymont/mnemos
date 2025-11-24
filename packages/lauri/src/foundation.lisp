@@ -49,8 +49,9 @@
 
 (defun make-ns-rect (x-val y-val width-val height-val)
   "Create an NSRect structure"
-  (cffi:with-foreign-object (rect '(:struct ns-rect))
-    (cffi:with-foreign-slots ((origin size) rect (:struct ns-rect))
+  (let ((rect (cffi:foreign-alloc '(:struct ns-rect))))
+    (let ((origin (cffi:foreign-slot-pointer rect '(:struct ns-rect) 'origin))
+          (size (cffi:foreign-slot-pointer rect '(:struct ns-rect) 'size)))
       (cffi:with-foreign-slots ((x y) origin (:struct ns-point))
         (setf x (coerce x-val 'double-float)
               y (coerce y-val 'double-float)))

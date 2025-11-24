@@ -10,8 +10,10 @@ echo ""
 
 cd "$(dirname "$0")"
 
-# Run with SBCL
+# Run with SBCL, ensuring ASDF can find the Lauri system in this directory
 sbcl --noinform \
+     --eval "(require :asdf)" \
+     --eval "(push (uiop:getcwd) asdf:*central-registry*)" \
      --load test-app.lisp
 
 echo ""
