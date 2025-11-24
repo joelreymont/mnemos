@@ -16,10 +16,12 @@ MACOS_DIR="$APP_DIR/Contents/MacOS"
 
 echo "[INFO] Building Hemis (Lauri host)..."
 
-# Build backend binary if missing
-if [ ! -x "$BACKEND_DIR/hemis-backend" ]; then
-  echo "[INFO] Backend binary not found; building..."
+# Build backend binary (always rebuild to pick up latest changes; set SKIP_BACKEND_BUILD=1 to skip)
+if [ "${SKIP_BACKEND_BUILD:-0}" != "1" ]; then
+  echo "[INFO] Building backend binary..."
   (cd "$BACKEND_DIR" && sbcl --non-interactive --load build-binary.lisp)
+else
+  echo "[INFO] Skipping backend build (SKIP_BACKEND_BUILD=1)"
 fi
 
 # Build UI bundle
