@@ -19,6 +19,12 @@
   (declare (ignore self cmd application))
   0)
 
+(cffi:defcallback app-should-terminate :int
+    ((self id) (cmd sel) (application id))
+  "Return 0 (NSTerminateCancel) to veto termination requests."
+  (declare (ignore self cmd application))
+  0)
+
 (defun create-app-delegate ()
   "Create an NSApplication delegate that prevents auto-quit."
   (unless *app-delegate-class*
@@ -31,6 +37,10 @@
                                   (cffi:callback app-should-terminate-after-last-window)
                                   "B@:@")
           (error 'lauri-error :message "Failed to add terminate-after-last-window method"))
+        (unless (class-add-method new-class (objc-sel "applicationShouldTerminate:")
+                                  (cffi:callback app-should-terminate)
+                                  "B@:@")
+          (error 'lauri-error :message "Failed to add applicationShouldTerminate method"))
         (objc-register-class-pair new-class)
         (setf *app-delegate-class* new-class))))
   (let ((delegate (@ *app-delegate-class* :alloc)))
