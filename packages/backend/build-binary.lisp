@@ -19,7 +19,7 @@
 
     (format t "Server will start on http://~A:~D~%" host port)
     (format t "Logs: ~~/.hemis/logs/hemis.log~%")
-    (format t "Database: ~/.hemis/notes.db~%")
+    (format t "Database: ~~/.hemis/notes.db~%")
     (format t "~%")
 
     ;; Start the server
