@@ -98,6 +98,9 @@
 
         ;; Show the window
         (show-window window)
+        ;; Mark app as launched
+        (@ nsapp :finishLaunching)
+        (ns-application-activate-ignoring-other-apps nsapp t)
 
         (log-info "Application created")
         app))))
