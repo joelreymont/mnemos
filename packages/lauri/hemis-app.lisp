@@ -16,10 +16,18 @@
 (defparameter *backend-host* "127.0.0.1")
 (defparameter *backend-port* 7777)
 
+(defun getenv (name)
+  (uiop:getenv name))
+
 (defun backend-binary-path ()
   "Return the path to the hemis-backend binary if present."
-  (merge-pathnames "packages/backend/hemis-backend"
-                   (truename (merge-pathnames ".." (uiop:getcwd)))))
+  (or (and (getenv "HEMIS_BACKEND_BIN")
+           (probe-file (getenv "HEMIS_BACKEND_BIN")))
+      (let ((bundle-path (merge-pathnames "Resources/backend/hemis-backend"
+                                          (truename (merge-pathnames "../" (uiop:getcwd))))))
+        (when (probe-file bundle-path) bundle-path))
+      (merge-pathnames "packages/backend/hemis-backend"
+                       (truename (merge-pathnames ".." (uiop:getcwd))))))
 
 (defun backend-script-path ()
   "Return the path to the shell script fallback for starting the backend."
@@ -71,8 +79,12 @@
 
 (defun built-ui-path ()
   "Return the index.html path of the built frontend bundle."
-  (merge-pathnames "packages/ui/dist/index.html"
-                   (truename (merge-pathnames ".." (uiop:getcwd)))))
+  (cond
+    ((and (getenv "HEMIS_UI_DIST")
+          (probe-file (getenv "HEMIS_UI_DIST")))
+     (probe-file (getenv "HEMIS_UI_DIST")))
+    (t (merge-pathnames "packages/ui/dist/index.html"
+                        (truename (merge-pathnames ".." (uiop:getcwd)))))))
 
 (defun dev-ui-url ()
   "Return the dev server URL for the UI."
