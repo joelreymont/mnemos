@@ -163,6 +163,7 @@
         (inject-lauri-globals win)))
     (format t "[Hemis] Entering run loop~%")
     (run-app)
+    (keep-alive-loop)
     (format t "[Hemis] Run loop exited~%")
     (stop-backend)))
 

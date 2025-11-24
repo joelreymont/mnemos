@@ -25,4 +25,5 @@
      (:file "webkit")        ; WKWebView
      (:file "bridge")        ; JavaScript <-> Lisp bridge
      (:file "window")        ; Window management
-     (:file "app")))))       ; Application lifecycle
+     (:file "app")           ; Application lifecycle
+     (:file "runloop")))))   ; Keep-alive helpers
