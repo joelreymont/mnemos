@@ -11,6 +11,31 @@
   ready             ; Ready flag
   delegate)         ; Application delegate
 
+(defvar *app-delegate-class* nil)
+
+(cffi:defcallback app-should-terminate-after-last-window :int
+    ((self id) (cmd sel) (application id))
+  "Return 0 (NO) so the app stays alive if the last window closes."
+  (declare (ignore self cmd application))
+  0)
+
+(defun create-app-delegate ()
+  "Create an NSApplication delegate that prevents auto-quit."
+  (unless *app-delegate-class*
+    (let ((superclass (objc-class "NSObject"))
+          (class-name "LauriAppDelegate"))
+      (let ((new-class (objc-allocate-class-pair superclass class-name 0)))
+        (when (cffi:null-pointer-p new-class)
+          (error 'lauri-error :message "Failed to allocate LauriAppDelegate"))
+        (unless (class-add-method new-class (objc-sel "applicationShouldTerminateAfterLastWindowClosed:")
+                                  (cffi:callback app-should-terminate-after-last-window)
+                                  "B@:@")
+          (error 'lauri-error :message "Failed to add terminate-after-last-window method"))
+        (objc-register-class-pair new-class)
+        (setf *app-delegate-class* new-class))))
+  (let ((delegate (@ *app-delegate-class* :alloc)))
+    (@ delegate :init)))
+
 ;;; Application lifecycle hooks
 (defun on-ready (function)
   "Register a function to be called when the app is ready"
@@ -30,22 +55,26 @@
   "Create a Lauri application
    This initializes the NSApplication and creates the main window
    Returns the app structure"
-  (format t "[Lauri] ========================================~%")
-  (format t "[Lauri] Creating Lauri application: ~A~%" name)
-  (format t "[Lauri] ========================================~%")
+  (log-info "========================================")
+  (log-info "Creating Lauri application: ~A" name)
+  (log-info "========================================")
 
   (with-autorelease-pool
     (let* ((nsapp (ns-application-shared-application))
+           (delegate (create-app-delegate))
            (app (make-app :nsapp nsapp
                          :windows nil
                          :name name
-                         :ready nil)))
+                         :ready nil
+                         :delegate delegate)))
 
       ;; Set application as *app* global
       (setf *app* app)
 
       ;; Set activation policy to regular app (shows in dock)
       (ns-application-set-activation-policy nsapp 0)
+      ;; Attach delegate to prevent auto-quit
+      (@ nsapp "setDelegate:" delegate)
 
       ;; Create main window
       (let ((window (create-window :title (or window-title name)
@@ -60,7 +89,7 @@
         ;; Show the window
         (show-window window)
 
-        (format t "[Lauri] Application created~%")
+        (log-info "Application created")
         app))))
 
 ;;; Run the application event loop
