@@ -6,6 +6,7 @@
 (ql:quickload '(:dexador) :silent t)
 
 ;; Load Lauri framework
+(push (uiop:getcwd) asdf:*central-registry*)
 (asdf:load-system :lauri)
 
 (in-package :lauri)
