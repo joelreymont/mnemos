@@ -27,4 +27,5 @@
      (:file "bridge")        ; JavaScript <-> Lisp bridge
      (:file "window")        ; Window management
      (:file "app")           ; Application lifecycle
+     (:file "runloop-cf")    ; CFRunLoop fallback
      (:file "runloop")))))   ; Keep-alive helpers

@@ -169,8 +169,8 @@
         (ns-application-activate-ignoring-other-apps (app-nsapp *app*) t)))
     (log-info "Entering run loop")
     (run-app)
-    ;; If the app loop returns immediately (e.g., non-GUI invocation), keep alive
-    (keep-alive-loop)
+    ;; If the app loop returns immediately (e.g., non-GUI invocation), fall back to CFRunLoop
+    (run-cf-run-loop)
     (log-warn "Run loop exited; keep-alive loop engaged")
     (stop-backend)))
 
