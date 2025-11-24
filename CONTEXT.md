@@ -50,6 +50,9 @@
 - Created `scripts/build-lauri-app.sh` to bundle `dist-lauri/Hemis.app` (includes backend binary, UI dist, Lauri host, Info.plist, launcher).
 - Build confirmed: `scripts/build-lauri-app.sh` completes successfully; app at `dist-lauri/Hemis.app` (not launched in-session).
 
+### Live Development Goal
+- Keep Hemis running while coding: launch SBCL with Slynk and the MCP server, connect to it, and modify the app live so results are visible immediately. This should be supported by the Lauri host + MCP + Slynk workflow.
+
 ## Quick Resume
 
 To resume this session:
