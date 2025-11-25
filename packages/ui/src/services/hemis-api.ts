@@ -1,13 +1,59 @@
 // HTTP-based JSON-RPC client for Hemis backend
 declare global {
   interface Window {
-    HEMIS_LAURI?: {
+    __LAURI__?: {
+      invoke: (command: string, args?: any) => Promise<any>;
+    };
+    HEMIS?: {
       callBackend: (payload: { method: string; params?: any }) => Promise<any>;
       health: () => Promise<any>;
+      getLogs: (count?: number) => Promise<any>;
+      getState: () => Promise<any>;
+      eval: (form: string) => Promise<any>;
+      setLogLevel: (level: string) => Promise<any>;
       backendUrl: string;
+      slynkPort: number;
     };
   }
 }
+
+// Initialize HEMIS from __LAURI__ bridge if available (embedded mode)
+// This runs immediately when the module loads
+function initHemisFromLauri(): void {
+  if (typeof window === 'undefined') return;
+  if (window.HEMIS) return; // Already initialized
+  if (!window.__LAURI__) return; // Not in Lauri environment
+
+  console.log('[Hemis] Initializing HEMIS bridge from __LAURI__');
+
+  window.HEMIS = {
+    callBackend: (payload: { method: string; params?: any }) => {
+      return window.__LAURI__!.invoke('backend.call', payload);
+    },
+    health: () => {
+      return window.__LAURI__!.invoke('backend.health', {});
+    },
+    getLogs: (count?: number) => {
+      return window.__LAURI__!.invoke('debug.logs', { count: count || 50 });
+    },
+    getState: () => {
+      return window.__LAURI__!.invoke('debug.state', {});
+    },
+    eval: (form: string) => {
+      return window.__LAURI__!.invoke('debug.eval', { form });
+    },
+    setLogLevel: (level: string) => {
+      return window.__LAURI__!.invoke('debug.setLogLevel', { level });
+    },
+    backendUrl: 'embedded://hemis',
+    slynkPort: 4008,
+  };
+
+  console.log('[Hemis] HEMIS bridge initialized from __LAURI__');
+}
+
+// Run initialization immediately
+initHemisFromLauri();
 
 interface JsonRpcRequest {
   jsonrpc: '2.0';
@@ -42,11 +88,11 @@ export class HemisApiClient {
       id: ++this.requestId,
     };
 
-    const useLauri = typeof window !== 'undefined' && window.HEMIS_LAURI;
+    const useEmbedded = typeof window !== 'undefined' && window.HEMIS;
 
     try {
-      if (useLauri) {
-        const data = await window.HEMIS_LAURI!.callBackend({
+      if (useEmbedded) {
+        const data = await window.HEMIS!.callBackend({
           method: request.method,
           params: request.params,
         });
@@ -165,8 +211,8 @@ export class HemisApiClient {
   // Health check
   async healthCheck() {
     try {
-      if (typeof window !== 'undefined' && window.HEMIS_LAURI) {
-        const res = await window.HEMIS_LAURI.health();
+      if (typeof window !== 'undefined' && window.HEMIS) {
+        const res = await window.HEMIS.health();
         if (res?.status === 'ok') return true;
         if (res?.jsonrpc === '2.0' && res?.result?.status === 'ok') return true;
         return false;
