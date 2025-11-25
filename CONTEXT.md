@@ -1,15 +1,23 @@
 # Hemis Development Session Context
 
-**Last Updated:** 2025-11-24
+**Last Updated:** 2025-11-25
 **Session ID:** Production Improvements & Bug Fixes
 **Current Phase:** ✅ **PRODUCTION READY** - All Core Features Working + Search UI + Keyboard Shortcuts
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
-**Status:** ✅ **FULLY FUNCTIONAL** - Backend running on :7777, Frontend with search & shortcuts, All APIs tested and working
+**Status:** ✅ **FULLY FUNCTIONAL** - Lauri app with embedded backend, Frontend with search & shortcuts
 
 **Quick Start:**
-- Backend: `./scripts/hemis-start.sh` (http://127.0.0.1:7777)
-- Frontend: `cd packages/ui && npm run dev` (http://localhost:5173)
+- Lauri App (embedded backend): `cd packages/lauri && sbcl --load hemis-app.lisp`
+- Frontend dev server: `cd packages/ui && npm run dev` (http://localhost:5173)
+- Standalone HTTP backend (optional): `./scripts/hemis-start.sh` (http://127.0.0.1:7777)
 - See STATUS.md for complete system overview
+
+**Debugging:**
+- Slynk REPL: `M-x sly-connect RET localhost RET 4008` (Emacs) or connect via SLY
+- View logs: `tail -f ~/.hemis/logs/lauri-app.log`
+- Browser console: `await HEMIS_LAURI.getLogs(100)` - get recent logs
+- Browser console: `await HEMIS_LAURI.getState()` - inspect system state
+- Browser console: `await HEMIS_LAURI.eval("(+ 1 2)")` - evaluate Lisp
 
 ---
 
@@ -29,23 +37,41 @@
 
 ## Lauri Migration Plan (Electron replacement)
 
-- Goal: Replace Electron with Lauri (Lisp WKWebView) while reusing the existing Vite UI and backend.
+- Goal: Replace Electron with Lauri (Lisp WKWebView) while reusing the existing Vite UI.
+- **Architecture (2025-11-25):** Backend is now loaded directly into the Lauri process - no HTTP layer.
 - Host responsibilities:
   - Create WKWebView window and load UI (dev server first, otherwise `packages/ui/dist/index.html`).
-  - Start/stop backend (binary or `scripts/hemis-start.sh`), expose backend health.
-  - Provide IPC bridge (`window.HEMIS_LAURI`) for JSON-RPC calls and status.
+  - Load hemis backend system directly via ASDF (SQLite, handlers, all APIs).
+  - Provide IPC bridge (`window.HEMIS_LAURI`) for JSON-RPC calls routed to `hemis.server:handle-request`.
 - UI changes:
   - Detect `window.HEMIS_LAURI` and route all backend calls via the bridge; fall back to HTTP for browser use.
   - Keep assets static; no Electron-specific APIs.
 - Packaging/build:
-  - Build backend binary, build UI (`npm run build`), then launch/bundle Lauri app (future: macOS .app bundler).
-  - Provide dev mode (`cargo tauri` equivalent) via `scripts/run-lauri-app.sh` loading dev server.
+  - Build UI (`npm run build`), then launch/bundle Lauri app (future: macOS .app bundler).
+  - Provide dev mode via `cd packages/lauri && sbcl --load hemis-app.lisp` with UI dev server.
 - Next actions:
   - Exercise Lauri host with built UI to validate IPC end-to-end.
-  - Add app bundle script for macOS using Lauri + backend binary + dist assets.
+  - Add app bundle script for macOS using Lauri + dist assets.
   - Remove Electron from release path after Lauri bundle is validated.
 
-### Latest Progress (2025-11-24)
+### Latest Progress (2025-11-25)
+- **MAJOR REFACTOR:** Removed HTTP backend from Lauri app. Backend now loaded directly into the Lauri process.
+- `hemis-app.lisp` now loads the `hemis` ASDF system and calls `hemis.storage:initialize-db` + `hemis.server:register-*-handlers`.
+- Bridge handler `backend.call` dispatches directly to `hemis.server:handle-request` - no HTTP round-trip.
+- Removed ~150 lines of HTTP backend lifecycle code and in-memory note stubs.
+- Added `usocket` dependency to `lauri.asd` for port checking.
+- Exported `register-notes-handlers`, `register-files-handlers`, `register-ast-handlers` from `hemis.server` package.
+- Data flow is now: Frontend -> Bridge -> `hemis.server:handle-request` -> SQLite
+
+**Logging and Debugging (2025-11-25):**
+- Added Slynk server startup (port 4008) for live REPL access
+- Comprehensive logging to `~/.hemis/logs/lauri-app.log`
+- Ring buffer keeps last 1000 log entries in memory for inspection
+- Debug bridge handlers: `debug.logs`, `debug.state`, `debug.eval`, `debug.setLogLevel`
+- JavaScript API: `window.HEMIS_LAURI.getLogs()`, `.getState()`, `.eval()`, `.setLogLevel()`
+- All API calls logged with timing information
+
+### Previous Progress (2025-11-24)
 - Added env-driven asset resolution in Lauri host (`HEMIS_BACKEND_BIN`, `HEMIS_UI_DIST`) with fallbacks to bundled/resources.
 - Created `scripts/build-lauri-app.sh` to bundle `dist-lauri/Hemis.app` (includes backend binary, UI dist, Lauri host, Info.plist, launcher).
 - Build confirmed: `scripts/build-lauri-app.sh` completes successfully; app at `dist-lauri/Hemis.app` (not launched in-session).
@@ -89,7 +115,7 @@ To resume this session:
 **Tech Stack:**
 - **Backend:** Common Lisp (SBCL), SQLite, Tree-sitter
 - **Frontend:** React 18, TypeScript, Tailwind CSS, Monaco Editor
-- **Communication:** JSON-RPC over HTTP
+- **Communication:** JSON-RPC via Lauri bridge (direct function calls) or HTTP (browser mode)
 
 ---
 
@@ -1143,7 +1169,7 @@ sbcl --eval "(ql:quickload :cl-tree-sitter)"
 ## Phase 5: Lauri Framework - Electron Replacement (IN PROGRESS)
 
 **Started:** 2025-11-21
-**Status:** 🚧 **DEVELOPMENT** - Core framework implemented, debugging in progress
+**Status:** ✅ **ARCHITECTURE COMPLETE** - Backend embedded directly, no HTTP layer (2025-11-25)
 
 ### Overview
 
@@ -1160,7 +1186,7 @@ Lauri is a Tauri-inspired desktop application framework for Common Lisp that use
 ┌─────────────────────────────────────────┐
 │         App.app (Native)                │
 ├─────────────────────────────────────────┤
-│  Lauri Runtime (Common Lisp)            │
+│  Single SBCL Process                    │
 │  ┌───────────────────────────────────┐  │
 │  │  WKWebView (macOS)                │  │
 │  │  ┌─────────────────────────────┐  │  │
@@ -1168,8 +1194,24 @@ Lauri is a Tauri-inspired desktop application framework for Common Lisp that use
 │  │  └─────────────────────────────┘  │  │
 │  │  JavaScript ←→ Lisp Bridge       │  │
 │  └───────────────────────────────────┘  │
-│  Hemis Backend (SBCL)                   │
+│  ┌───────────────────────────────────┐  │
+│  │  Hemis Backend (embedded)         │  │
+│  │  - hemis.server handlers          │  │
+│  │  - hemis.storage (SQLite)         │  │
+│  │  - No HTTP layer                  │  │
+│  └───────────────────────────────────┘  │
 └─────────────────────────────────────────┘
+```
+
+**Data Flow (2025-11-25):**
+```
+Frontend JS -> window.HEMIS_LAURI.callBackend()
+            -> window.__LAURI__.invoke('backend.call', payload)
+            -> WKScriptMessageHandler callback
+            -> Lisp: dispatch-api-call(method, params)
+            -> hemis.server:handle-request
+            -> hemis.storage (SQLite)
+            -> Response back through bridge
 ```
 
 ### Implemented Components
