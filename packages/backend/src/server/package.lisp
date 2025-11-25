@@ -5,7 +5,8 @@
   (:use :cl)
   (:import-from :hemis.core
                 #:log-info
-                #:log-error)
+                #:log-error
+                #:log-warn)
   (:import-from :hemis.tools
                 #:call-tool
                 #:list-tools)
@@ -17,4 +18,10 @@
 
    ;; Request handling
    #:handle-request
-   #:make-response))
+   #:make-response
+
+   ;; Handler registration (for embedded use without HTTP)
+   #:register-handler
+   #:register-notes-handlers
+   #:register-files-handlers
+   #:register-ast-handlers))

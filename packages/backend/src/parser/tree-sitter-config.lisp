@@ -7,11 +7,12 @@
 ;;;; NOTE: This file doesn't define or use any package - it runs at compile/load time
 ;;;; to configure the environment before other parser files load.
 
+;; Add Homebrew and common library paths to CFFI search directories
+;; This runs at compile and load time
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (require :cffi)
   (require :asdf)
 
-  ;; Add Homebrew and common library paths to CFFI search directories
   (let ((search-paths '("/opt/homebrew/lib/"       ; Homebrew on Apple Silicon
                        "/usr/local/lib/"           ; Homebrew on Intel / standard location
                        "/opt/local/lib/"           ; MacPorts
@@ -19,9 +20,10 @@
     (dolist (path search-paths)
       (when (probe-file path)
         (pushnew (pathname path) cffi:*foreign-library-directories* :test #'equal)
-        (format t "~&; Added library search path: ~A~%" path))))
+        (format t "~&; Added library search path: ~A~%" path)))))
 
-  ;; Try to load cl-tree-sitter if available (silent mode to avoid warnings)
+;; Try to load cl-tree-sitter if available (only at load time to avoid ASDF warnings)
+(eval-when (:load-toplevel :execute)
   (format t "~&; Attempting to load cl-tree-sitter (optional)...~%")
   (handler-case
       (progn
