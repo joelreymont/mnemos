@@ -7,7 +7,18 @@
 (cffi:define-foreign-library applicationservices
   (t (:framework "ApplicationServices")))
 
+;; Load Foundation first, then AppKit
+(cffi:define-foreign-library foundation
+  (t (:framework "Foundation")))
+
+(cffi:define-foreign-library appkit
+  (t (:framework "AppKit")))
+
 (cffi:use-foreign-library applicationservices)
+(cffi:use-foreign-library foundation)
+(cffi:use-foreign-library appkit)
+
+(format t "[Lauri] Loaded frameworks: ApplicationServices, Foundation, AppKit~%")
 
 ;;; CoreGraphics Session (CGS) private APIs for window server connection
 (cffi:defcfun ("CGSMainConnectionID" cgs-main-connection-id) :uint32)
@@ -50,7 +61,8 @@
 ;;; NSApplication - the main application object
 (defun ns-application-shared-application ()
   "Get the shared NSApplication instance"
-  (@ (objc-class "NSApplication") :sharedApplication))
+  ;; Use |...| to preserve case in selector name
+  (@ (objc-class "NSApplication") :|sharedApplication|))
 
 (defun ns-application-run (app)
   "Run the application event loop"
@@ -77,19 +89,25 @@
 
 (defun ns-window-alloc ()
   "Allocate a new NSWindow"
-  (@ (objc-class "NSWindow") :alloc))
+  (let ((class (objc-class "NSWindow")))
+    (format t "[Lauri] NSWindow class: ~A~%" class)
+    (format t "[Lauri] NSWindow class null?: ~A~%" (cffi:null-pointer-p class))
+    (let ((result (@ class :alloc)))
+      (format t "[Lauri] NSWindow alloc result: ~A~%" result)
+      (format t "[Lauri] NSWindow alloc null?: ~A~%" (cffi:null-pointer-p result))
+      result)))
 
 (defun ns-window-init-with-content-rect (window rect style-mask backing defer)
-  "Initialize an NSWindow with frame and style
-   Parameters:
-   - rect: NSRect structure (pointer)
-   - style-mask: combination of style flags
-   - backing: backing store type (2 = buffered)
-   - defer: whether to defer window creation"
-  ;; Pass struct by pointer
-  (objc-msg-send-4 window (objc-sel "initWithContentRect:styleMask:backing:defer:")
-                   :pointer rect :unsigned-long style-mask
-                   :unsigned-long backing :int (lisp-bool-to-objc defer) id))
+  "Initialize an NSWindow with frame and style - ARM64 compatible via C helper"
+  (let* ((origin (cffi:foreign-slot-pointer rect '(:struct ns-rect) 'origin))
+         (size (cffi:foreign-slot-pointer rect '(:struct ns-rect) 'size))
+         (x (cffi:foreign-slot-value origin '(:struct ns-point) 'x))
+         (y (cffi:foreign-slot-value origin '(:struct ns-point) 'y))
+         (w (cffi:foreign-slot-value size '(:struct ns-size) 'width))
+         (h (cffi:foreign-slot-value size '(:struct ns-size) 'height)))
+    ;; Mask FP traps - AppKit may trigger FP exceptions during window rendering
+    (sb-int:with-float-traps-masked (:invalid :overflow :divide-by-zero)
+      (%window-init-content-rect window x y w h style-mask backing (if defer 1 0)))))
 
 (defun ns-window-set-title (window title)
   "Set the window title"
@@ -97,7 +115,7 @@
 
 (defun ns-window-make-key-and-order-front (window sender)
   "Make the window key and bring to front"
-  (@ window "makeKeyAndOrderFront:" sender))
+  (@ window :|makeKeyAndOrderFront:| sender))
 
 (defun ns-window-center (window)
   "Center the window on screen"
@@ -105,11 +123,11 @@
 
 (defun ns-window-set-content-view (window view)
   "Set the content view of the window"
-  (@ window "setContentView:" view))
+  (@ window :|setContentView:| view))
 
 (defun ns-window-content-view (window)
   "Get the content view of the window"
-  (@ window :contentView))
+  (@ window :|contentView|))
 
 (defun ns-window-close (window)
   "Close the window"
@@ -121,27 +139,32 @@
 
 (defun ns-window-order-front-regardless (window)
   "Order window to front regardless of other windows"
-  (@ window :orderFrontRegardless))
+  (@ window :|orderFrontRegardless|))
 
 (defun ns-window-set-level (window level)
   "Set window level (0=normal, 3=floating, 5=modal)"
   (objc-msg-send-1 window (objc-sel "setLevel:") :long level :void))
 
+(defun ns-window-set-frame (window rect display)
+  "Set window frame - ARM64 compatible via C helper"
+  (let* ((origin (cffi:foreign-slot-pointer rect '(:struct ns-rect) 'origin))
+         (size (cffi:foreign-slot-pointer rect '(:struct ns-rect) 'size))
+         (x (cffi:foreign-slot-value origin '(:struct ns-point) 'x))
+         (y (cffi:foreign-slot-value origin '(:struct ns-point) 'y))
+         (w (cffi:foreign-slot-value size '(:struct ns-size) 'width))
+         (h (cffi:foreign-slot-value size '(:struct ns-size) 'height)))
+    (sb-int:with-float-traps-masked (:invalid :overflow :divide-by-zero)
+      (%window-set-frame window x y w h (if display 1 0)))))
+
 (defun ns-window-set-min-size (window width-val height-val)
-  "Set the minimum window size"
-  (cffi:with-foreign-object (size '(:struct ns-size))
-    (cffi:with-foreign-slots ((width height) size (:struct ns-size))
-      (setf width (coerce width-val 'double-float)
-            height (coerce height-val 'double-float)))
-    (objc-msg-send-1 window (objc-sel "setMinSize:") :pointer size :void)))
+  "Set the minimum window size - ARM64 compatible via C helper"
+  (sb-int:with-float-traps-masked (:invalid :overflow :divide-by-zero)
+    (%window-set-min-size window (coerce width-val 'double-float) (coerce height-val 'double-float))))
 
 (defun ns-window-set-max-size (window width-val height-val)
-  "Set the maximum window size"
-  (cffi:with-foreign-object (size '(:struct ns-size))
-    (cffi:with-foreign-slots ((width height) size (:struct ns-size))
-      (setf width (coerce width-val 'double-float)
-            height (coerce height-val 'double-float)))
-    (objc-msg-send-1 window (objc-sel "setMaxSize:") :pointer size :void)))
+  "Set the maximum window size - ARM64 compatible via C helper"
+  (sb-int:with-float-traps-masked (:invalid :overflow :divide-by-zero)
+    (%window-set-max-size window (coerce width-val 'double-float) (coerce height-val 'double-float))))
 
 ;;; NSView - base view class
 (defun ns-view-alloc ()
@@ -149,8 +172,15 @@
   (@ (objc-class "NSView") :alloc))
 
 (defun ns-view-init-with-frame (view frame)
-  "Initialize a view with frame"
-  (objc-msg-send-1 view (objc-sel "initWithFrame:") :pointer frame id))
+  "Initialize a view with frame - ARM64 compatible via C helper"
+  (let* ((origin (cffi:foreign-slot-pointer frame '(:struct ns-rect) 'origin))
+         (size (cffi:foreign-slot-pointer frame '(:struct ns-rect) 'size))
+         (x (cffi:foreign-slot-value origin '(:struct ns-point) 'x))
+         (y (cffi:foreign-slot-value origin '(:struct ns-point) 'y))
+         (w (cffi:foreign-slot-value size '(:struct ns-size) 'width))
+         (h (cffi:foreign-slot-value size '(:struct ns-size) 'height)))
+    (sb-int:with-float-traps-masked (:invalid :overflow :divide-by-zero)
+      (%view-init-frame view x y w h))))
 
 (defun ns-view-add-subview (view subview)
   "Add a subview to a view"
@@ -164,7 +194,7 @@
 
 (defun get-screen-height ()
   "Get the height of the main screen"
-  (let* ((screen (@ (objc-class "NSScreen") :mainScreen))
+  (let* ((screen (@ (objc-class "NSScreen") :|mainScreen|))
          (frame (@ screen :frame)))
     ;; frame is an NSRect, extract height
     ;; This is simplified - in real code we'd properly access the struct
@@ -173,7 +203,7 @@
 ;;; NSRunningApplication - for proper app activation
 (defun ns-running-application-current-application ()
   "Get the current running application"
-  (@ (objc-class "NSRunningApplication") :currentApplication))
+  (@ (objc-class "NSRunningApplication") :|currentApplication|))
 
 (defun ns-running-application-activate-with-options (app options)
   "Activate the running application with options
@@ -201,7 +231,7 @@
 
 (defun ns-application-update-windows (app)
   "Update all windows"
-  (@ app :updateWindows))
+  (@ app :|updateWindows|))
 
 (defun ns-application-set-presentation-options (app options)
   "Set presentation options (4=autoHideDock, 2=autoHideMenuBar, 0=default)"
@@ -210,3 +240,19 @@
 (defun ns-application-unhide (app sender)
   "Unhide the application"
   (@ app "unhide:" sender))
+
+;;; NSProcessInfo - for setting process name
+(defun ns-process-info-process-info ()
+  "Get the shared NSProcessInfo instance"
+  (@ (objc-class "NSProcessInfo") :|processInfo|))
+
+(defun ns-process-info-set-process-name (process-info name)
+  "Set the process name (affects Activity Monitor, but not always menu bar)"
+  (@ process-info "setProcessName:" (lisp-string-to-nsstring name)))
+
+(defun set-app-name (name)
+  "Set the application name - affects menu bar display.
+   This must be called before NSApplication is created."
+  (let ((process-info (ns-process-info-process-info)))
+    (ns-process-info-set-process-name process-info name)
+    (format t "[Lauri] Set process name to: ~A~%" name)))

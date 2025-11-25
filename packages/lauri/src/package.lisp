@@ -10,6 +10,9 @@
    #:quit-app
    #:on-ready
    #:on-close
+   #:on-app-activate
+   #:on-app-deactivate
+   #:on-app-terminate
 
    ;; Window management
    #:create-window
@@ -17,12 +20,34 @@
    #:close-window
    #:set-window-title
    #:set-window-size
+   #:on-window-close
+   #:*quit-on-last-window-close*
 
    ;; JavaScript bridge
    #:register-handler
    #:unregister-handler
    #:call-js
    #:eval-js
+
+   ;; Menu system
+   #:create-menu
+   #:create-menu-item
+   #:create-custom-menu-item
+   #:create-separator-item
+   #:add-submenu
+   #:create-default-menu-bar
+   #:ns-menu-add-item
+
+   ;; File dialogs
+   #:open-file-dialog
+   #:save-file-dialog
+   #:choose-directory-dialog
+
+   ;; Clipboard
+   #:clipboard-read
+   #:clipboard-write
+   #:clipboard-has-text-p
+   #:clipboard-clear
 
    ;; Application state
    #:app-ready-p

@@ -55,24 +55,31 @@
 
         (format t "[Lauri Bridge] Received: command=~A id=~A~%" command msg-id)
 
-        ;; Find and call the handler
-        (let ((handler (get-handler command)))
-          (if handler
-              (bt:make-thread
-               (lambda ()
-                 (handler-case
-                     (let ((result (funcall handler args)))
-                       ;; Send result back to JavaScript
-                       (resolve-js-promise window msg-id result))
-                   (error (e)
-                     (format t "[Lauri Bridge] Handler error: ~A~%" e)
-                     (reject-js-promise window msg-id
-                                        (format nil "Handler error: ~A" e)))))
-               :name (format nil "handler-~A" command))
-              (progn
-                (format t "[Lauri Bridge] No handler for command: ~A~%" command)
-                (reject-js-promise window msg-id
-                                   (format nil "No handler for command: ~A" command))))))
+        ;; Handle internal JS result messages
+        (if (string= command "__js_result__")
+            (let ((call-id (getf args :|callId|))
+                  (result (getf args :|result|))
+                  (error-msg (getf args :|error|)))
+              (handle-js-completion call-id result error-msg))
+
+            ;; Find and call the handler
+            (let ((handler (get-handler command)))
+              (if handler
+                  (bt:make-thread
+                   (lambda ()
+                     (handler-case
+                         (let ((result (funcall handler args)))
+                           ;; Send result back to JavaScript
+                           (resolve-js-promise window msg-id result))
+                       (error (e)
+                         (format t "[Lauri Bridge] Handler error: ~A~%" e)
+                         (reject-js-promise window msg-id
+                                            (format nil "Handler error: ~A" e)))))
+                   :name (format nil "handler-~A" command))
+                  (progn
+                    (format t "[Lauri Bridge] No handler for command: ~A~%" command)
+                    (reject-js-promise window msg-id
+                                       (format nil "No handler for command: ~A" command)))))))
     (error (e)
       (format t "[Lauri Bridge] Message handling error: ~A~%" e))))
 
@@ -91,6 +98,19 @@
                          (escape-js-string error-message))))
     (eval-js window js-code)))
 
+;;; Async JS completion via bridge callback
+(defvar *js-completion-callbacks* (make-hash-table :test 'equal)
+  "Map of call IDs to callback functions waiting for JS results")
+
+(defvar *js-call-id-counter* 0
+  "Counter for generating unique JS call IDs")
+
+(defun generate-js-call-id ()
+  "Generate a unique ID for a JS call"
+  (format nil "js-call-~D-~D"
+          (get-universal-time)
+          (incf *js-call-id-counter*)))
+
 ;;; Calling JavaScript from Lisp
 (defun call-js (window function-name args &optional callback)
   "Call a JavaScript function from Lisp
@@ -107,15 +127,40 @@
   "Evaluate arbitrary JavaScript code in the webview
    window: window object containing the webview
    javascript-code: JavaScript code as string
-   callback: optional callback for result"
+   callback: optional callback for result (receives result or error)"
   (let ((webview (window-webview window)))
     (if callback
-        ;; Async evaluation with callback
-        (let ((handler-ptr (create-js-completion-handler callback)))
-          (wk-webview-evaluate-javascript webview javascript-code handler-ptr))
+        ;; Async evaluation with callback via bridge
+        (let ((call-id (generate-js-call-id)))
+          ;; Store callback for later
+          (setf (gethash call-id *js-completion-callbacks*) callback)
+          ;; Wrap the JS code to send result back
+          (let ((wrapped-js (format nil "
+(function() {
+  try {
+    var result = ~A;
+    window.__LAURI__._sendResult('~A', result, null);
+  } catch (e) {
+    window.__LAURI__._sendResult('~A', null, e.message || String(e));
+  }
+})();
+" javascript-code call-id call-id)))
+            (wk-webview-evaluate-javascript webview wrapped-js (cffi:null-pointer))))
         ;; Fire and forget
         (wk-webview-evaluate-javascript webview javascript-code
                                         (cffi:null-pointer)))))
+
+(defun handle-js-completion (call-id result error)
+  "Handle completion of an async JS call"
+  (let ((callback (gethash call-id *js-completion-callbacks*)))
+    (when callback
+      (remhash call-id *js-completion-callbacks*)
+      (handler-case
+          (if error
+              (funcall callback nil error)
+              (funcall callback result nil))
+        (error (e)
+          (format t "[Lauri Bridge] Error in JS completion callback: ~A~%" e))))))
 
 ;;; JavaScript string escaping
 (defun escape-js-string (string)
@@ -162,14 +207,18 @@
      (script-message id))
   "Called when JavaScript sends a message via webkit.messageHandlers"
   (handler-case
-      (let* ((window (gethash (cffi:pointer-address self) *message-handler-windows*))
-             (body (@ script-message :body))
-             (body-string (if (cffi:null-pointer-p body)
-                             "{}"
-                             (nsstring-to-lisp-string body))))
-        (format t "[Lauri] Received message from JavaScript~%")
-        (when window
-          (handle-bridge-message window body-string)))
+      (sb-int:with-float-traps-masked (:invalid :overflow :divide-by-zero)
+        (let* ((window (gethash (cffi:pointer-address self) *message-handler-windows*))
+               ;; Use C helper to properly convert message body to JSON
+               ;; WKScriptMessage.body can be NSDictionary, NSArray, etc., not just NSString
+               (json-ptr (%script-message-body-to-json script-message))
+               (body-string (if (cffi:null-pointer-p json-ptr)
+                               "{}"
+                               (prog1 (cffi:foreign-string-to-lisp json-ptr)
+                                 (%free-string json-ptr)))))
+          (format t "[Lauri] Received message from JavaScript: ~A~%" body-string)
+          (when window
+            (handle-bridge-message window body-string))))
     (error (e)
       (format t "[Lauri] Error in message handler callback: ~A~%" e))))
 

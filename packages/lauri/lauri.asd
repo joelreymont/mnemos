@@ -12,7 +12,8 @@
   :depends-on (:cffi           ; Foreign function interface
                :jonathan        ; JSON for bridge communication
                :bordeaux-threads ; Threading support
-               :alexandria)     ; Utilities
+               :alexandria      ; Utilities
+               :usocket)        ; Socket operations (port checking)
   :serial t
   :components
   ((:module "src"
@@ -22,10 +23,14 @@
      (:file "objc")          ; Objective-C runtime bindings
      (:file "foundation")    ; NSString, NSBundle, etc.
      (:file "cocoa")         ; NSApplication, NSWindow
+     (:file "cocoa-helper")  ; ARM64 helper library bindings
      (:file "logger")        ; Simple logging helper
      (:file "webkit")        ; WKWebView
      (:file "bridge")        ; JavaScript <-> Lisp bridge
      (:file "window")        ; Window management
+     (:file "menu")          ; Menu system
+     (:file "dialogs")       ; File dialogs
+     (:file "clipboard")     ; Clipboard support
      (:file "app")           ; Application lifecycle
      (:file "runloop-cf")    ; CFRunLoop fallback
      (:file "runloop")))))   ; Keep-alive helpers

@@ -30,35 +30,46 @@
   (callback :pointer)
   (context :pointer))
 
-;; Timer callback that processes NSApplication events
-(cffi:defcallback cf-timer-callback :void ((timer :pointer) (info :pointer))
-  (declare (ignore timer info))
-  ;; Process pending events to keep window responsive
-  (handler-case
-      (when *app*
-        (let ((nsapp (app-nsapp *app*)))
-          (loop
-            (let ((event (ns-application-next-event-matching-mask
-                          nsapp
-                          #xFFFFFFFF  ; NSEventMaskAny
-                          (cffi:null-pointer)  ; don't wait
-                          (cffi:null-pointer)  ; default mode
-                          t)))  ; dequeue
-              (if (cffi:null-pointer-p event)
-                  (return)
-                  (ns-application-send-event nsapp event))))))
-    (error (e)
-      (format t "[Lauri] Error in timer callback: ~A~%" e))))
-
-;; kCFRunLoopDefaultMode constant
+;; CFString creation for run loop mode
 (cffi:defcfun ("CFStringCreateWithCString" cf-string-create-with-cstring) :pointer
   (allocator :pointer)
   (cstr :string)
   (encoding :uint32))
 
+;; Cache the default mode string to avoid creating it repeatedly
+(defvar *cached-default-mode* nil)
+
+(defun get-cf-default-mode ()
+  "Get or create the cached default run loop mode string"
+  (or *cached-default-mode*
+      (setf *cached-default-mode* (cf-string-create-with-cstring (cffi:null-pointer) "kCFRunLoopDefaultMode" 0))))
+
 (defun cf-run-loop-default-mode ()
   "Get the kCFRunLoopDefaultMode constant"
   (cf-string-create-with-cstring (cffi:null-pointer) "kCFRunLoopDefaultMode" 0))
+
+;; Timer callback that processes NSApplication events
+(cffi:defcallback cf-timer-callback :void ((timer :pointer) (info :pointer))
+  (declare (ignore timer info))
+  ;; Process pending events to keep window responsive
+  ;; Wrap in float trap masking for Cocoa calls
+  (sb-int:with-float-traps-masked (:invalid :overflow :divide-by-zero)
+    (handler-case
+        (when *app*
+          (let ((nsapp (app-nsapp *app*))
+                (default-mode (get-cf-default-mode)))
+            (loop
+              (let ((event (ns-application-next-event-matching-mask
+                            nsapp
+                            #xFFFFFFFF  ; NSEventMaskAny
+                            (cffi:null-pointer)  ; don't wait
+                            default-mode
+                            t)))  ; dequeue
+                (if (cffi:null-pointer-p event)
+                    (return)
+                    (ns-application-send-event nsapp event))))))
+      (error (e)
+        (format t "[Lauri] Error in timer callback: ~A~%" e)))))
 
 (defun run-cf-run-loop ()
   "Enter CFRunLoopRun with a timer source to keep the process alive if NSApplication exits immediately."

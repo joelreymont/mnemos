@@ -71,7 +71,13 @@
    (@ window :setTitle: :pointer title id)    ; one arg with explicit types
    (@ class :method: :int 42 :float 3.14 id)  ; two args with explicit types"
   (let ((sel-name (if (keywordp selector)
-                      (string-downcase (symbol-name selector))
+                      (let ((name (symbol-name selector)))
+                        ;; Check if name has mixed case (contains both upper and lowercase)
+                        ;; If it does, it was created with |...| syntax - preserve it
+                        (if (and (find-if #'upper-case-p name)
+                                 (find-if #'lower-case-p name))
+                            name  ; Mixed case - preserve as-is
+                            (string-downcase name)))  ; All caps - downcase as usual
                       selector)))
     (cond
       ;; No arguments - return id
@@ -114,9 +120,11 @@
 
 ;;; Common conversions
 (defun lisp-string-to-nsstring (string)
-  "Convert a Lisp string to NSString"
+  "Convert a Lisp string to NSString.
+   Uses alloc/initWithUTF8String: for a retained string."
   (cffi:with-foreign-string (c-string string)
-    (@ (objc-class "NSString") "stringWithUTF8String:" :pointer c-string id)))
+    (let ((nsstring (@ (objc-class "NSString") :alloc)))
+      (@ nsstring "initWithUTF8String:" :pointer c-string id))))
 
 (defun nsstring-to-lisp-string (nsstring)
   "Convert NSString to Lisp string"

@@ -6,15 +6,15 @@
 ;;; NSBundle - for accessing app resources
 (defun ns-bundle-main ()
   "Get the main application bundle"
-  (@ (objc-class "NSBundle") :mainBundle))
+  (@ (objc-class "NSBundle") :|mainBundle|))
 
 (defun ns-bundle-resource-path (bundle)
   "Get the resource path of a bundle"
-  (nsstring-to-lisp-string (@ bundle :resourcePath)))
+  (nsstring-to-lisp-string (@ bundle :|resourcePath|)))
 
 (defun ns-bundle-path (bundle)
   "Get the path of a bundle"
-  (nsstring-to-lisp-string (@ bundle :bundlePath)))
+  (nsstring-to-lisp-string (@ bundle :|bundlePath|)))
 
 ;;; NSURL - for file and web URLs
 (defun ns-url-from-string (url-string)
@@ -63,7 +63,7 @@
 ;;; NSNotificationCenter - for observing events
 (defun ns-notification-center-default ()
   "Get the default notification center"
-  (@ (objc-class "NSNotificationCenter") :defaultCenter))
+  (@ (objc-class "NSNotificationCenter") :|defaultCenter|))
 
 (defun ns-notification-center-add-observer (center observer selector name object)
   "Add an observer for a notification"
@@ -75,7 +75,7 @@
 ;;; FileManager - for file operations
 (defun ns-file-manager-default ()
   "Get the default file manager"
-  (@ (objc-class "NSFileManager") :defaultManager))
+  (@ (objc-class "NSFileManager") :|defaultManager|))
 
 (defun file-exists-p (path)
   "Check if a file exists"
