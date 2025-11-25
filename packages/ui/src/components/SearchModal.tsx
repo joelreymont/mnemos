@@ -79,11 +79,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4"
+        className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl w-full max-w-2xl mx-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input */}
-        <div className="border-b p-4">
+        <div className="border-b dark:border-gray-700 p-4">
           <input
             ref={inputRef}
             type="text"
@@ -91,19 +91,19 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Search notes by title or content..."
-            className="w-full px-4 py-3 text-lg border-0 focus:outline-none focus:ring-0"
+            className="w-full px-4 py-3 text-lg border-0 focus:outline-none focus:ring-0 bg-transparent dark:text-gray-100 dark:placeholder-gray-400"
           />
         </div>
 
         {/* Results */}
         <div className="max-h-96 overflow-y-auto">
           {loading ? (
-            <div className="p-8 text-center text-gray-500">
-              <div className="animate-spin inline-block w-6 h-6 border-2 border-gray-300 border-t-blue-500 rounded-full"></div>
+            <div className="p-8 text-center text-gray-500 dark:text-gray-400">
+              <div className="animate-spin inline-block w-6 h-6 border-2 border-gray-300 dark:border-gray-600 border-t-blue-500 rounded-full"></div>
               <p className="mt-2">Searching...</p>
             </div>
           ) : results.length === 0 ? (
-            <div className="p-8 text-center text-gray-500">
+            <div className="p-8 text-center text-gray-500 dark:text-gray-400">
               {query.trim() ? (
                 <>
                   <p className="text-lg mb-2">No results found</p>
@@ -117,14 +117,14 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               )}
             </div>
           ) : (
-            <div className="divide-y">
+            <div className="divide-y dark:divide-gray-700">
               {results.map((note, index) => (
                 <div
                   key={note.id}
                   className={`p-4 cursor-pointer transition-colors ${
                     index === selectedIndex
-                      ? 'bg-blue-50 border-l-4 border-blue-500'
-                      : 'hover:bg-gray-50'
+                      ? 'bg-blue-50 dark:bg-blue-900/30 border-l-4 border-blue-500'
+                      : 'hover:bg-gray-50 dark:hover:bg-gray-700'
                   }`}
                   onClick={() => {
                     onSelectNote(note);
@@ -146,13 +146,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       }`}
                     />
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-gray-900 truncate">
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100 truncate">
                         {note.title}
                       </h3>
-                      <p className="text-sm text-gray-600 line-clamp-2 mt-1">
+                      <p className="text-sm text-gray-600 dark:text-gray-300 line-clamp-2 mt-1">
                         {note.content}
                       </p>
-                      <div className="flex items-center gap-2 mt-2 text-xs text-gray-500">
+                      <div className="flex items-center gap-2 mt-2 text-xs text-gray-500 dark:text-gray-400">
                         <span>{note.filePath.split('/').pop()}</span>
                         {note.position && (
                           <>
@@ -176,20 +176,20 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         </div>
 
         {/* Footer with hints */}
-        <div className="border-t p-3 bg-gray-50 text-xs text-gray-600 flex items-center justify-between">
+        <div className="border-t dark:border-gray-700 p-3 bg-gray-50 dark:bg-gray-900 text-xs text-gray-600 dark:text-gray-400 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <span>
-              <kbd className="px-2 py-1 bg-white border rounded shadow-sm">↑↓</kbd> Navigate
+              <kbd className="px-2 py-1 bg-white dark:bg-gray-700 border dark:border-gray-600 rounded shadow-sm">↑↓</kbd> Navigate
             </span>
             <span>
-              <kbd className="px-2 py-1 bg-white border rounded shadow-sm">Enter</kbd> Select
+              <kbd className="px-2 py-1 bg-white dark:bg-gray-700 border dark:border-gray-600 rounded shadow-sm">Enter</kbd> Select
             </span>
             <span>
-              <kbd className="px-2 py-1 bg-white border rounded shadow-sm">Esc</kbd> Close
+              <kbd className="px-2 py-1 bg-white dark:bg-gray-700 border dark:border-gray-600 rounded shadow-sm">Esc</kbd> Close
             </span>
           </div>
           {results.length > 0 && (
-            <span className="text-gray-500">{results.length} results</span>
+            <span className="text-gray-500 dark:text-gray-400">{results.length} results</span>
           )}
         </div>
       </div>
