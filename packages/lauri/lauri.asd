@@ -33,4 +33,5 @@
      (:file "clipboard")     ; Clipboard support
      (:file "app")           ; Application lifecycle
      (:file "runloop-cf")    ; CFRunLoop fallback
-     (:file "runloop")))))   ; Keep-alive helpers
+     (:file "runloop")       ; Keep-alive helpers
+     (:file "screenshot"))))) ; Screen capture

@@ -1,4 +1,6 @@
 import React from 'react';
+import { Link as LinkIcon } from 'lucide-react';
+import { cursorColors } from '../theme/cursor';
 
 /**
  * Parse note link from format: [[Note Title]id://123]
@@ -44,10 +46,21 @@ export function processNoteLinks(
           e.stopPropagation();
           onLinkClick(noteId);
         }}
-        className="inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-900 rounded border border-blue-200 hover:border-blue-300 text-sm font-medium transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1 px-2 py-0.5 mx-0.5 rounded border text-sm font-medium transition-colors cursor-pointer"
         title={`Navigate to: ${title}`}
+        style={{
+          backgroundColor: cursorColors.inputBg,
+          color: cursorColors.textPrimary,
+          borderColor: cursorColors.border,
+        }}
+        onMouseEnter={(ev) => {
+          ev.currentTarget.style.backgroundColor = cursorColors.listHover;
+        }}
+        onMouseLeave={(ev) => {
+          ev.currentTarget.style.backgroundColor = cursorColors.inputBg;
+        }}
       >
-        <span className="text-xs">🔗</span>
+        <LinkIcon className="w-3 h-3" style={{ color: cursorColors.textMuted }} />
         <span>{title}</span>
       </button>
     );

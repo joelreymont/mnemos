@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import type { Note as NoteType } from '../types/hemis';
 import { processNoteLinks } from '../utils/noteLinks';
+import { ChevronDown, ChevronRight, Pencil, Trash2 } from 'lucide-react';
+import { cursorColors } from '../theme/cursor';
 
 interface NoteProps {
   note: NoteType;
@@ -13,14 +13,6 @@ interface NoteProps {
   defaultExpanded?: boolean;
 }
 
-const NOTE_COLORS = {
-  yellow: 'bg-yellow-50 border-yellow-300 dark:bg-yellow-900/30 dark:border-yellow-700',
-  pink: 'bg-pink-50 border-pink-300 dark:bg-pink-900/30 dark:border-pink-700',
-  blue: 'bg-blue-50 border-blue-300 dark:bg-blue-900/30 dark:border-blue-700',
-  green: 'bg-green-50 border-green-300 dark:bg-green-900/30 dark:border-green-700',
-  purple: 'bg-purple-50 border-purple-300 dark:bg-purple-900/30 dark:border-purple-700',
-};
-
 export const Note: React.FC<NoteProps> = ({
   note,
   onEdit,
@@ -30,7 +22,14 @@ export const Note: React.FC<NoteProps> = ({
   defaultExpanded = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const colorClass = NOTE_COLORS[note.color] || NOTE_COLORS.yellow;
+  const accentColors: Record<string, string> = {
+    yellow: '#F1B467',
+    pink: '#E34671',
+    blue: '#88C0D0',
+    green: '#3FA266',
+    purple: '#B48EAD',
+  };
+  const accent = accentColors[note.color] || accentColors.yellow;
 
   // Process note links in content
   const contentWithLinks = onNoteLinkClick
@@ -38,47 +37,65 @@ export const Note: React.FC<NoteProps> = ({
     : [note.content];
 
   return (
-    <div className={`border-2 rounded ${colorClass} overflow-hidden`}>
-      {/* Note header */}
-      <div className="flex items-center justify-between p-3 bg-white bg-opacity-40 dark:bg-gray-800 dark:bg-opacity-40">
-        <h3 className="font-semibold text-sm flex-1 truncate dark:text-gray-100">{note.title}</h3>
-        <div className="flex gap-2 ml-2">
+    <div
+      className="border rounded-md shadow-sm overflow-hidden"
+      style={{
+        borderColor: cursorColors.border,
+        backgroundColor: cursorColors.sidebarBg,
+        boxShadow: '0 6px 18px rgba(0, 0, 0, 0.25)',
+      }}
+    >
+      <div
+        className="flex items-center justify-between px-3 py-2 relative"
+        style={{
+          backgroundColor: cursorColors.panelBg,
+          borderBottom: `1px solid ${cursorColors.border}`,
+        }}
+      >
+        <span className="absolute left-0 top-0 bottom-0 w-[3px]" style={{ backgroundColor: accent }} />
+        <h3 className="font-semibold text-sm flex-1 truncate" style={{ color: cursorColors.textPrimary, paddingLeft: 6 }}>
+          {note.title}
+        </h3>
+        <div className="flex gap-1 ml-2">
           <button
-            className="text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 text-xs"
+            className="p-1 rounded transition-colors"
+            style={{ color: cursorColors.textMuted }}
             onClick={() => setIsExpanded(!isExpanded)}
             title={isExpanded ? 'Collapse' : 'Expand'}
           >
-            {isExpanded ? '▼' : '▶'}
+            {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </button>
           <button
-            className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 text-xs"
+            className="p-1 rounded transition-colors"
+            style={{ color: cursorColors.textMuted }}
             onClick={onEdit}
             title="Edit note"
           >
-            ✎
+            <Pencil className="w-4 h-4" />
           </button>
           <button
-            className="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 text-xs"
+            className="p-1 rounded transition-colors"
+            style={{ color: cursorColors.error }}
             onClick={onDelete}
             title="Delete note"
           >
-            ×
+            <Trash2 className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Expanded content */}
       {isExpanded && (
         <>
-          {/* Note content */}
-          <div className="p-3 text-sm border-t border-gray-200 dark:border-gray-700 dark:text-gray-200">
+          <div className="p-3 text-sm" style={{ color: cursorColors.textPrimary }}>
             {contentWithLinks.map((part, idx) => (
               <React.Fragment key={idx}>{part}</React.Fragment>
             ))}
           </div>
 
-          {/* Note metadata */}
-          <div className="px-3 py-2 text-xs text-gray-600 dark:text-gray-400 border-t border-gray-200 dark:border-gray-700 bg-white bg-opacity-20 dark:bg-gray-800 dark:bg-opacity-20">
+          <div
+            className="px-3 py-2 text-xs flex gap-3 items-center border-t"
+            style={{ color: cursorColors.textSecondary, borderColor: cursorColors.border, backgroundColor: cursorColors.panelBg }}
+          >
             {note.position && (
               <div>Line {note.position.line}</div>
             )}
@@ -89,13 +106,20 @@ export const Note: React.FC<NoteProps> = ({
             )}
           </div>
 
-          {/* Tags */}
           {note.tags && note.tags.length > 0 && (
-            <div className="px-3 py-2 border-t border-gray-200 dark:border-gray-700 flex flex-wrap gap-1 bg-white bg-opacity-20 dark:bg-gray-800 dark:bg-opacity-20">
+            <div
+              className="px-3 py-2 border-t flex flex-wrap gap-1"
+              style={{ borderColor: cursorColors.border, backgroundColor: cursorColors.panelBg }}
+            >
               {note.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="text-xs px-2 py-0.5 bg-white dark:bg-gray-700 rounded-full text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-gray-600"
+                  className="text-xs px-2 py-0.5 rounded-full border"
+                  style={{
+                    backgroundColor: cursorColors.inputBg,
+                    color: cursorColors.textPrimary,
+                    borderColor: cursorColors.border,
+                  }}
                 >
                   #{tag}
                 </span>
@@ -103,11 +127,13 @@ export const Note: React.FC<NoteProps> = ({
             </div>
           )}
 
-          {/* Backlinks */}
           {note.backlinks && note.backlinks.length > 0 && (
-            <div className="border-t border-gray-200 dark:border-gray-700 bg-white bg-opacity-20 dark:bg-gray-800 dark:bg-opacity-20">
+            <div
+              className="border-t"
+              style={{ borderColor: cursorColors.border, backgroundColor: cursorColors.panelBg }}
+            >
               <div className="px-3 py-2">
-                <div className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <div className="text-xs font-medium mb-2" style={{ color: cursorColors.textPrimary }}>
                   {note.backlinks.length} {note.backlinks.length === 1 ? 'backlink' : 'backlinks'}
                 </div>
                 <div className="space-y-1">
@@ -115,7 +141,12 @@ export const Note: React.FC<NoteProps> = ({
                     <button
                       key={backlink.id}
                       onClick={() => onBacklinkClick?.(backlink.id)}
-                      className="w-full text-left px-2 py-1 text-xs bg-white dark:bg-gray-700 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded border border-gray-200 dark:border-gray-600 hover:border-blue-300 dark:hover:border-blue-500 transition-colors truncate dark:text-gray-200"
+                      className="w-full text-left px-2 py-1 text-xs rounded border transition-colors truncate"
+                      style={{
+                        backgroundColor: cursorColors.inputBg,
+                        color: cursorColors.textPrimary,
+                        borderColor: cursorColors.border,
+                      }}
                       title={backlink.title}
                     >
                       {backlink.title}

@@ -211,3 +211,89 @@ void lauri_free_string(const char *str) {
         free((void *)str);
     }
 }
+
+// Screenshot helpers
+
+// Capture an NSView to NSBitmapImageRep
+// Returns an autoreleased NSBitmapImageRep, or nil on failure
+id NSBitmapImageRepFromView(id view) {
+    @autoreleasepool {
+        NSView *nsView = (NSView *)view;
+        if (nsView == nil) {
+            NSLog(@"[NSBitmapImageRepFromView] ERROR: view is nil");
+            return nil;
+        }
+
+        NSRect bounds = [nsView bounds];
+        NSLog(@"[NSBitmapImageRepFromView] View bounds: %.0f x %.0f", bounds.size.width, bounds.size.height);
+
+        if (bounds.size.width <= 0 || bounds.size.height <= 0) {
+            NSLog(@"[NSBitmapImageRepFromView] ERROR: Invalid view bounds");
+            return nil;
+        }
+
+        // Get the backing scale factor for Retina support
+        CGFloat scale = 1.0;
+        NSWindow *window = [nsView window];
+        if (window) {
+            scale = [window backingScaleFactor];
+        }
+
+        // Create bitmap with proper scale
+        NSBitmapImageRep *bitmapRep = [nsView bitmapImageRepForCachingDisplayInRect:bounds];
+        if (bitmapRep == nil) {
+            NSLog(@"[NSBitmapImageRepFromView] ERROR: Failed to create bitmap rep");
+            return nil;
+        }
+
+        // Clear the bitmap
+        [bitmapRep setSize:bounds.size];
+
+        // Draw the view into the bitmap
+        [nsView cacheDisplayInRect:bounds toBitmapImageRep:bitmapRep];
+
+        NSLog(@"[NSBitmapImageRepFromView] Created bitmap: %lu x %lu pixels",
+              (unsigned long)[bitmapRep pixelsWide], (unsigned long)[bitmapRep pixelsHigh]);
+
+        // Retain for caller (caller must release)
+        [bitmapRep retain];
+        clear_fp_exceptions();
+        return bitmapRep;
+    }
+}
+
+// Write an NSBitmapImageRep to a PNG file
+// Returns YES on success, NO on failure
+BOOL WriteBitmapRepToPNG(id bitmapRep, const char *path) {
+    @autoreleasepool {
+        if (bitmapRep == nil || path == NULL) {
+            NSLog(@"[WriteBitmapRepToPNG] ERROR: Invalid arguments");
+            return NO;
+        }
+
+        NSBitmapImageRep *rep = (NSBitmapImageRep *)bitmapRep;
+        NSString *pathStr = [NSString stringWithUTF8String:path];
+
+        NSLog(@"[WriteBitmapRepToPNG] Writing to: %@", pathStr);
+
+        // Get PNG representation
+        NSData *pngData = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+        if (pngData == nil) {
+            NSLog(@"[WriteBitmapRepToPNG] ERROR: Failed to create PNG data");
+            return NO;
+        }
+
+        // Write to file
+        NSError *error = nil;
+        BOOL success = [pngData writeToFile:pathStr options:NSDataWritingAtomic error:&error];
+
+        if (!success) {
+            NSLog(@"[WriteBitmapRepToPNG] ERROR: Failed to write file: %@", error);
+        } else {
+            NSLog(@"[WriteBitmapRepToPNG] Successfully wrote %lu bytes", (unsigned long)[pngData length]);
+        }
+
+        clear_fp_exceptions();
+        return success;
+    }
+}

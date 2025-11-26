@@ -270,6 +270,61 @@ Args: {\"path\": string, \"patch\": string}. (PATCH logic is a stub for now.)"
           (format nil "hemis_apply_patch stub: path=~A. Implement patch logic." path))))
 
 ;;; --------------------------------------------------------------------------
+;;; 5b. Screenshot tool
+;;; --------------------------------------------------------------------------
+
+(defvar *screenshot-dir* nil
+  "Directory for screenshots (set to repo/screenshots/)")
+
+(defun ensure-screenshot-dir ()
+  "Get or create the screenshots directory"
+  (unless *screenshot-dir*
+    (setf *screenshot-dir*
+          (merge-pathnames "screenshots/"
+                           (or (uiop:getcwd)
+                               (user-homedir-pathname)))))
+  (ensure-directories-exist *screenshot-dir*)
+  *screenshot-dir*)
+
+(defun generate-screenshot-path ()
+  "Generate a timestamped screenshot file path"
+  (multiple-value-bind (sec min hour day mon year)
+      (get-decoded-time)
+    (merge-pathnames
+     (format nil "screenshot-~4,'0D-~2,'0D-~2,'0D-~2,'0D~2,'0D~2,'0D.png"
+             year mon day hour min sec)
+     (ensure-screenshot-dir))))
+
+(defmcp-tool
+  "screenshot" (args)
+  "Capture a screenshot of the screen. Saves to screenshots/ in repo root.
+Args: {\"path\": string (optional output path)}."
+  '(:type "object"
+    :properties (("path" . (:type "string"
+                            :description "Output file path (optional, defaults to screenshots/screenshot-TIMESTAMP.png)")))
+    :required ())
+  (let ((output-path (or (getf args :path)
+                         (namestring (generate-screenshot-path)))))
+    (handler-case
+        (progn
+          ;; Use macOS screencapture command (works without special permissions for MCP)
+          (ensure-directories-exist output-path)
+          (let ((exit-code (sb-ext:process-exit-code
+                           (sb-ext:run-program "/usr/sbin/screencapture"
+                                               (list "-x" output-path)
+                                               :wait t
+                                               :output nil
+                                               :error nil))))
+            (if (zerop exit-code)
+                (list :ok t
+                      :text (format nil "Screenshot saved to ~A" output-path)
+                      :path output-path)
+                (list :ok nil
+                      :text (format nil "screencapture failed with exit code ~A" exit-code)))))
+      (error (e)
+        (list :ok nil :text (format nil "Screenshot error: ~A" e))))))
+
+;;; --------------------------------------------------------------------------
 ;;; 6. MCP protocol: tools/list, tools/call
 ;;; --------------------------------------------------------------------------
 

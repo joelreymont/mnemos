@@ -1,10 +1,10 @@
 # Hemis Development Session Context
 
-**Last Updated:** 2025-11-25
+**Last Updated:** 2025-11-26
 **Session ID:** Production Improvements & Bug Fixes
-**Current Phase:** ✅ **PRODUCTION READY** - All Core Features Working + Search UI + Keyboard Shortcuts
+**Current Phase:** ✅ **PRODUCTION READY** - All Core Features Working + Search UI + Keyboard Shortcuts + Screenshot Capture
 **Branch:** `claude/hemis-setup-01B92i5TFmd8AiZCc6kQART8`
-**Status:** ✅ **FULLY FUNCTIONAL** - Lauri app with embedded backend, Frontend with search & shortcuts
+**Status:** ✅ **FULLY FUNCTIONAL** - Lauri app with embedded backend, Frontend with search & shortcuts, Programmatic screenshot capture
 
 **Quick Start:**
 - Lauri App (embedded backend): `cd packages/lauri && sbcl --load hemis-app.lisp`
@@ -21,16 +21,62 @@
 
 ---
 
-## Latest Session Notes (2025-11-24)
+## Latest Session Notes (2025-11-26)
 
-- Ran `./scripts/verify-all-tests.sh` → All 10 suites (172 tests) passing with SBCL 2.5.9.
+### Cursor UI Alignment (In Progress)
+- Reviewed Hemis UI surface areas (App layout, CodeViewer, FileBrowser, Note/Tag/Backlink components, Search modal, Note editor, Log panel) to map gaps against Cursor’s VS Code-based shell.
+- Pulled Cursor Dark Anysphere palette from `/Applications/Cursor.app/Contents/Resources/app/extensions/theme-cursor/themes/cursor-dark-color-theme.json` (activity bar/sidebar/title bar/panel/status bar #141414, editor #181818, accent #88C0D0, borders #E4E4E413, selection #40404099, list hover #E4E4E411, list active #E4E4E41E, text primary #E4E4E4EB, muted #E4E4E48D).
+- Confirmed layout targets: 48px activity bar, 35px title/status heights, dark list/tree styling, tab bar matching Cursor tabs.
+- Identified cleanups needed to match Cursor: remove emoji markers (note overlays, tags, backlinks), restyle Note cards/editor/search modal to dark palette, align FileBrowser row states with list hover/selection colors, re-theme Monaco to Cursor colors and shrink note overlay to Cursor-like collapsed markers.
+- Implemented Cursor Dark palette via `packages/ui/src/theme/cursor.ts` and restyled primary UI (App shell, CodeViewer, FileBrowser, Note/Tag/Backlink components, NoteEditor, SearchModal, ConversationPanel, StatusBar, note link chips) to match Cursor surfaces, borders, and typography. Removed emojis/non-ASCII from overlays and controls.
+- Redesigned code overlays: collapsed markers render as small colored rectangles per line with expandable PostIt-style stacks; Monaco theme now matches Cursor colors (editor bg #181818, gutter/line highlight/selection based on Cursor theme).
+- Ran `npm run build` in `packages/ui` successfully (vite build) to validate TypeScript/React changes.
+- Launched Lauri host with embedded backend and UI via dev server: `nohup sbcl --load hemis-app.lisp` from `packages/lauri` (PID 1672; logs `/tmp/hemis-lauri.log`). Dev UI server running on 127.0.0.1:5173 (PID 1287). Swank REPL available on port 4008; Lauri log shows UI loaded from http://localhost:5173 and auto-screenshot saved to `packages/lauri/screenshots/hemis-auto-capture.png`.
+
+### Screenshot Tool Implementation (VERIFIED WORKING)
+- Added screenshot functionality built into Lauri for visual debugging
+- Screenshots saved to `packages/lauri/screenshots/` directory (git-ignored)
+- Created `packages/lauri/src/screenshot.lisp` with macOS CoreGraphics bindings:
+  - `capture-screen` - Full screen capture using CGWindowListCreateImage
+  - `capture-app-window` - Capture Hemis app window specifically
+  - `capture-webview` - Direct webview capture (no screen recording permission needed)
+  - `save-cg-image-to-png` - Save CGImage to PNG using ImageIO
+- Added screenshot bridge handler in `hemis-app.lisp`: `screenshot.capture`
+- Auto-captures screenshot on app startup for debugging (2 second delay after UI loads)
+- Updated `packages/lauri/src/package.lisp` to export screenshot functions
+- Updated `packages/lauri/lauri.asd` to include screenshot module
+- Fixed `get-screenshot-dir` to use `uiop:getcwd` instead of `truename "."` for robustness
+- **Verified**: Screenshot capture successfully captures the Hemis window with all UI panels visible
+
+### VS Code Theme Updates (In Progress)
+- Updated `packages/ui/src/index.css` with VS Code Dark+ theme:
+  - CSS custom properties for VS Code color palette
+  - Dark scrollbars matching VS Code style
+  - Proper base font size (14px)
+  - Selection highlighting (#264f78)
+  - Focus ring styling
+- Updated `packages/ui/src/components/CodeViewer.tsx`:
+  - Changed Monaco editor fontSize from 13 to 14
+  - Added custom hemis-dark and hemis-light themes
+  - VS Code-inspired syntax highlighting colors
+
+### Remaining Theme Work
+- FileBrowser component needs VS Code dark styling
+- App.tsx layout may need color adjustments
+- Other components may need updates based on visual inspection
+
+---
+
+## Previous Session Notes (2025-11-24)
+
+- Ran `./scripts/verify-all-tests.sh` - All 10 suites (172 tests) passing with SBCL 2.5.9.
 - UI currently hard-codes `/Users/joel/Work/hemis/packages/backend/src` as the initial project path in `packages/ui/src/App.tsx`; this prevents browsing other projects without code changes.
 - UI components contain emoji icons (e.g., warning icon in `App.tsx`, note/tag icons in CodeViewer/TagTree). Repository instructions require removing emojis from code and docs; cleanup is pending.
 - Fixed Lauri test runner: added ASDF central-registry push in `packages/lauri/run-test.sh` and corrected `make-ns-rect` to use foreign slot pointers so `./packages/lauri/run-test.sh` now succeeds (window is created and event loop starts/ends cleanly).
 - Backend build now loads MCP (and Slynk) into the saved binary via `packages/backend/build-binary.lisp`; MCP adds a `quit` tool to exit cleanly.
 - Slynk + MCP quickloaded and verified: piping a `tools/list` followed by `tools/call quit` through `sbcl --load packages/mcp/mcp-server.lisp --eval '(mcp-lisp:main)'` returns tool listings then shuts down (Slynk on port 4008).
 - Added `lisp_compile` MCP tool alongside `lisp_eval` to compile and execute Lisp forms over stdio; verified with piped JSON showing results `3` and `7` then clean quit.
-- Added Lauri host entrypoint (`packages/lauri/hemis-app.lisp`) that starts the backend (binary or `scripts/hemis-start.sh`), loads the UI (prefers dev server, else `packages/ui/dist/index.html`), and runs the WKWebView shell; launch via `scripts/run-lauri-app.sh`. UI load not yet manually exercised in this session.
+- Added Lauri host entrypoint (`packages/lauri/hemis-app.lisp`) that starts the backend (binary or `scripts/hemis-start.lisp`), loads the UI (prefers dev server, else `packages/ui/dist/index.html`), and runs the WKWebView shell; launch via `scripts/run-lauri-app.sh`. UI load not yet manually exercised in this session.
 - UI API client now detects Lauri (`window.HEMIS_LAURI`) and routes backend JSON-RPC calls and health checks through the Lauri bridge when present, falling back to HTTP otherwise.
 
 ---
@@ -1429,4 +1475,4 @@ packages/lauri/
 
 ---
 
-**Last Updated:** 2025-11-21 20:00 UTC
+**Last Updated:** 2025-11-26 (Screenshot tool + VS Code theme WIP)

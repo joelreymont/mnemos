@@ -4,15 +4,15 @@
 ;;;;
 ;;;; Features:
 ;;;; - Embedded backend (SQLite, handlers)
-;;;; - Slynk for REPL access (port 4008)
+;;;; - Swank for REPL access (port 4008)
 ;;;; - Debug/inspection tools via bridge
 ;;;; - Comprehensive logging to ~/.hemis/logs/
 
 (require :asdf)
 (load "~/quicklisp/setup.lisp")
 
-;; Load Slynk for remote REPL access
-(ql:quickload :slynk :silent t)
+;; Load Swank for remote REPL access (compatible with swank-client)
+(ql:quickload :swank :silent t)
 
 ;; Load Lauri framework
 (push (uiop:getcwd) asdf:*central-registry*)
@@ -30,8 +30,8 @@
 
 ;;; Configuration -------------------------------------------------------------
 
-(defparameter *slynk-port* 4008
-  "Port for Slynk REPL server")
+(defparameter *swank-port* 4008
+  "Port for Swank REPL server")
 
 (defparameter *hemis-log-dir*
   (merge-pathnames ".hemis/logs/" (user-homedir-pathname))
@@ -90,7 +90,7 @@
               :external-format :utf-8))
   (log-entry :info "STARTUP" "=== Hemis Lauri App Starting ===")
   (log-entry :info "STARTUP" "Log file: ~A" *hemis-log-file*)
-  (log-entry :info "STARTUP" "Slynk port: ~A" *slynk-port*))
+  (log-entry :info "STARTUP" "Swank port: ~A" *swank-port*))
 
 (defun log-entry (level source format-string &rest args)
   "Log an entry to file, console, and ring buffer"
@@ -128,24 +128,24 @@
 (defun hlog-error (source fmt &rest args)
   (apply #'log-entry :error source fmt args))
 
-;;; Slynk Integration ---------------------------------------------------------
+;;; Swank Integration ---------------------------------------------------------
 
-(defvar *slynk-started* nil
-  "Flag indicating if Slynk server is running")
+(defvar *swank-started* nil
+  "Flag indicating if Swank server is running")
 
-(defun start-slynk ()
-  "Start Slynk server for remote REPL access"
-  (unless *slynk-started*
+(defun start-swank ()
+  "Start Swank server for remote REPL access"
+  (unless *swank-started*
     (handler-case
         (progn
-          (funcall (intern "CREATE-SERVER" "SLYNK")
-                   :port *slynk-port*
+          (funcall (intern "CREATE-SERVER" "SWANK")
+                   :port *swank-port*
                    :dont-close t)
-          (setf *slynk-started* t)
-          (hlog-info "SLYNK" "Slynk server started on port ~A" *slynk-port*)
-          (hlog-info "SLYNK" "Connect with: M-x sly-connect RET localhost RET ~A" *slynk-port*))
+          (setf *swank-started* t)
+          (hlog-info "SWANK" "Swank server started on port ~A" *swank-port*)
+          (hlog-info "SWANK" "Connect with: M-x slime-connect RET localhost RET ~A" *swank-port*))
       (error (e)
-        (hlog-error "SLYNK" "Failed to start Slynk: ~A" e)))))
+        (hlog-error "SWANK" "Failed to start Swank: ~A" e)))))
 
 ;;; State Inspection ----------------------------------------------------------
 
@@ -194,8 +194,8 @@
 
 (defun inspect-system ()
   "Return a comprehensive system status plist"
-  (list :slynk-running *slynk-started*
-        :slynk-port *slynk-port*
+  (list :swank-running *swank-started*
+        :swank-port *swank-port*
         :log-file (namestring *hemis-log-file*)
         :log-level *log-level*
         :handlers (get-handler-list)
@@ -216,6 +216,10 @@
   ;; Initialize SQLite database
   (hemis.storage:initialize-db)
   (hlog-info "BACKEND" "Database initialized at ~~/.hemis/notes.db")
+
+  ;; Initialize screenshot directory (in repo root)
+  (let ((screenshot-dir (init-screenshot-dir (uiop:getcwd))))
+    (hlog-info "BACKEND" "Screenshots directory: ~A" screenshot-dir))
 
   ;; Register API handlers
   (hemis.server:register-notes-handlers)
@@ -265,7 +269,7 @@
 
 (defun dev-ui-url ()
   "Return the dev server URL for the UI."
-  "http://localhost:5173")
+  "http://127.0.0.1:5173")
 
 (defun port-open-p (host port)
   "Check if a port is open using raw socket"
@@ -309,7 +313,7 @@
                       (list :|status| "ok"
                             :|version| "0.1.0"
                             :|mode| "embedded"
-                            :|slynk| (if *slynk-started* *slynk-port* nil))))
+                            :|swank| (if *swank-started* *swank-port* nil))))
 
   ;; Debug: Get recent logs
   (register-handler "debug.logs"
@@ -347,6 +351,28 @@
                         (hlog-info "DEBUG" "Log level set to ~A" *log-level*)
                         (list :|ok| t :|level| *log-level*))))
 
+  ;; Screenshot: Capture screen, app window, or webview
+  (register-handler "screenshot.capture"
+                    (lambda (args)
+                      (let* ((target (or (getf args :|target|) "webview"))
+                             (path (getf args :|path|)))
+                        (hlog-info "SCREENSHOT" "Capturing ~A" target)
+                        (handler-case
+                            (let ((result (cond
+                                            ((string= target "webview")
+                                             (capture-webview path))
+                                            ((string= target "window")
+                                             (capture-app-window path))
+                                            (t
+                                             (capture-screen path)))))
+                              (if (getf result :ok)
+                                  (hlog-info "SCREENSHOT" "Saved to ~A" (getf result :path))
+                                  (hlog-error "SCREENSHOT" "Failed: ~A" (getf result :error)))
+                              result)
+                          (error (e)
+                            (hlog-error "SCREENSHOT" "Error: ~A" e)
+                            (list :ok nil :error (princ-to-string e)))))))
+
   (hlog-info "BRIDGE" "Registered handlers: ~A" (get-handler-list)))
 
 (defun substitute-chars (str)
@@ -372,12 +398,13 @@
     getState: function() { return window.__LAURI__.invoke('debug.state', {}); },
     eval: function(form) { return window.__LAURI__.invoke('debug.eval', {form: form}); },
     setLogLevel: function(level) { return window.__LAURI__.invoke('debug.setLogLevel', {level: level}); },
+    screenshot: function(target, path) { return window.__LAURI__.invoke('screenshot.capture', {target: target || 'webview', path: path}); },
     backendUrl: 'embedded://hemis',
-    slynkPort: ~A
+    swankPort: ~A
   };
-  console.log('[Hemis] Bridge initialized at document start. Slynk on port ~A');
+  console.log('[Hemis] Bridge initialized at document start. Swank on port ~A');
 })();
-" *slynk-port* *slynk-port*))
+" *swank-port* *swank-port*))
 
 (defun send-log-to-ui (window level source message)
   "Send a log entry to the UI's log panel."
@@ -403,8 +430,8 @@
   ;; Initialize logging first
   (init-logging)
 
-  ;; Start Slynk for remote debugging
-  (start-slynk)
+  ;; Start Swank for remote debugging
+  (start-swank)
 
   ;; App name must be set before NSApplication
   (hlog-info "APP" "Setting application name to Hemis")
@@ -459,9 +486,21 @@
            (sleep 1)
            (ui-log :info "lauri" "Lauri framework initialized")
            (ui-log :info "backend" "Backend loaded (embedded mode)")
-           (ui-log :info "slynk" (format nil "Slynk REPL on port ~A" *slynk-port*))
+           (ui-log :info "swank" (format nil "Swank REPL on port ~A" *swank-port*))
            (ui-log :info "lauri" (format nil "Window: 1280x800"))
-           (ui-log :info "lauri" (format nil "UI: ~A" ui-url)))
+           (ui-log :info "lauri" (format nil "UI: ~A" ui-url))
+           ;; Auto-capture screenshot after UI loads (for debugging)
+           (sleep 2)
+           (handler-case
+               (let ((result (capture-app-window
+                              (namestring
+                               (merge-pathnames "hemis-auto-capture.png"
+                                                (get-screenshot-dir))))))
+                 (if (getf result :ok)
+                     (hlog-info "SCREENSHOT" "Auto-captured to ~A" (getf result :path))
+                     (hlog-warn "SCREENSHOT" "Auto-capture failed: ~A" (getf result :error))))
+             (error (e)
+               (hlog-error "SCREENSHOT" "Auto-capture error: ~A" e))))
          :name "log-sender")))
 
     (hlog-info "APP" "Entering run loop")
@@ -483,9 +522,9 @@
 (format t "========================================~%")
 (format t "  Hemis Lauri App~%")
 (format t "========================================~%")
-(format t "  Slynk REPL: localhost:~A~%" *slynk-port*)
+(format t "  Swank REPL: localhost:~A~%" *swank-port*)
 (format t "  Log file:   ~~/.hemis/logs/lauri-app.log~%")
-(format t "  Connect:    M-x sly-connect RET localhost RET ~A~%" *slynk-port*)
+(format t "  Connect:    M-x slime-connect RET localhost RET ~A~%" *swank-port*)
 (format t "========================================~%")
 (format t "~%")
 

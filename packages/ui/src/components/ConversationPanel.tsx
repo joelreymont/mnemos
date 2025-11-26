@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import type { Message } from '../hooks/useConversation';
+import { cursorColors } from '../theme/cursor';
 
 interface ConversationPanelProps {
   messages: Message[];
@@ -33,18 +34,27 @@ export const ConversationPanel: React.FC<ConversationPanelProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        backgroundColor: cursorColors.panelBg,
+        color: cursorColors.textPrimary,
+      }}
+    >
       {/* Header */}
       <div
         style={{
-          borderBottom: '1px solid #ddd',
+          borderBottom: `1px solid ${cursorColors.border}`,
           padding: '0.5rem 0.75rem',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          background: cursorColors.titleBarBg,
         }}
       >
-        <h2 style={{ fontSize: '0.9rem', fontWeight: 600, margin: 0 }}>
+        <h2 style={{ fontSize: '0.9rem', fontWeight: 600, margin: 0, color: cursorColors.textPrimary }}>
           Conversation
         </h2>
         <button
@@ -52,10 +62,11 @@ export const ConversationPanel: React.FC<ConversationPanelProps> = ({
           style={{
             fontSize: '0.8rem',
             padding: '0.25rem 0.5rem',
-            border: '1px solid #ddd',
+            border: `1px solid ${cursorColors.border}`,
             borderRadius: 4,
-            background: 'white',
+            background: cursorColors.listActive,
             cursor: 'pointer',
+            color: cursorColors.textPrimary,
           }}
         >
           Clear
@@ -71,10 +82,11 @@ export const ConversationPanel: React.FC<ConversationPanelProps> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '0.75rem',
+          background: cursorColors.panelBg,
         }}
       >
         {messages.length === 0 ? (
-          <div style={{ opacity: 0.6, fontSize: '0.85rem', textAlign: 'center', marginTop: '2rem' }}>
+          <div style={{ opacity: 0.6, fontSize: '0.85rem', textAlign: 'center', marginTop: '2rem', color: cursorColors.textSecondary }}>
             Start a conversation by asking a question about your code.
           </div>
         ) : (
@@ -91,21 +103,23 @@ export const ConversationPanel: React.FC<ConversationPanelProps> = ({
                   padding: '0.5rem 0.75rem',
                   borderRadius: 8,
                   fontSize: '0.85rem',
-                  background: msg.role === 'user' ? '#007bff' : '#f5f5f5',
-                  color: msg.role === 'user' ? 'white' : 'black',
+                  background: msg.role === 'user' ? cursorColors.accent : cursorColors.inputBg,
+                  color: msg.role === 'user' ? '#141414' : cursorColors.textPrimary,
+                  border: `1px solid ${cursorColors.border}`,
                 }}
               >
                 {msg.content}
                 {msg.streaming && (
-                  <span style={{ opacity: 0.6, marginLeft: '0.5rem' }}>▋</span>
+                  <span style={{ opacity: 0.7, marginLeft: '0.5rem' }}>...</span>
                 )}
               </div>
               <div
                 style={{
                   fontSize: '0.7rem',
-                  opacity: 0.5,
+                  opacity: 0.6,
                   marginTop: '0.25rem',
                   textAlign: msg.role === 'user' ? 'right' : 'left',
+                  color: cursorColors.textMuted,
                 }}
               >
                 {new Date(msg.timestamp).toLocaleTimeString()}
@@ -120,10 +134,11 @@ export const ConversationPanel: React.FC<ConversationPanelProps> = ({
       <form
         onSubmit={handleSubmit}
         style={{
-          borderTop: '1px solid #ddd',
+          borderTop: `1px solid ${cursorColors.border}`,
           padding: '0.75rem',
           display: 'flex',
           gap: '0.5rem',
+          background: cursorColors.panelBg,
         }}
       >
         <input
@@ -135,10 +150,12 @@ export const ConversationPanel: React.FC<ConversationPanelProps> = ({
           style={{
             flex: 1,
             padding: '0.5rem 0.75rem',
-            border: '1px solid #ddd',
+            border: `1px solid ${cursorColors.border}`,
             borderRadius: 4,
             fontSize: '0.85rem',
             outline: 'none',
+            background: cursorColors.inputBg,
+            color: cursorColors.textPrimary,
           }}
         />
         <button
@@ -146,10 +163,10 @@ export const ConversationPanel: React.FC<ConversationPanelProps> = ({
           disabled={isLoading || !input.trim()}
           style={{
             padding: '0.5rem 1rem',
-            border: 'none',
+            border: `1px solid ${cursorColors.accent}`,
             borderRadius: 4,
-            background: isLoading || !input.trim() ? '#ccc' : '#007bff',
-            color: 'white',
+            background: isLoading || !input.trim() ? cursorColors.listHover : cursorColors.accent,
+            color: isLoading || !input.trim() ? cursorColors.textSecondary : '#141414',
             cursor: isLoading || !input.trim() ? 'not-allowed' : 'pointer',
             fontSize: '0.85rem',
             fontWeight: 500,

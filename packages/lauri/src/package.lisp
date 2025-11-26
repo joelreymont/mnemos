@@ -52,11 +52,19 @@
    ;; Application state
    #:app-ready-p
    #:get-window
+   #:get-main-window
 
    ;; Errors
    #:lauri-error
    #:window-error
-   #:bridge-error))
+   #:bridge-error
+
+   ;; Screenshot
+   #:capture-screen
+   #:capture-app-window
+   #:capture-webview
+   #:init-screenshot-dir
+   #:get-screenshot-dir))
 
 (in-package :lauri)
 

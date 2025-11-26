@@ -1,5 +1,7 @@
 import React from 'react';
 import type { Note } from '../types/hemis';
+import { Link as LinkIcon } from 'lucide-react';
+import { cursorColors } from '../theme/cursor';
 
 interface BacklinksViewProps {
   note: Note;
@@ -11,9 +13,9 @@ export const BacklinksView: React.FC<BacklinksViewProps> = ({ note, onBacklinkCl
 
   if (backlinks.length === 0) {
     return (
-      <div className="p-4 text-center">
-        <div className="text-gray-400 text-sm">No backlinks</div>
-        <div className="text-gray-500 text-xs mt-1">
+      <div className="p-4 text-center" style={{ color: cursorColors.textSecondary }}>
+        <div className="text-sm" style={{ color: cursorColors.textMuted }}>No backlinks</div>
+        <div className="text-xs mt-1" style={{ color: cursorColors.textSecondary }}>
           No notes link to this one yet
         </div>
       </div>
@@ -22,7 +24,7 @@ export const BacklinksView: React.FC<BacklinksViewProps> = ({ note, onBacklinkCl
 
   return (
     <div className="p-4">
-      <div className="text-sm font-medium text-gray-700 mb-3">
+      <div className="text-sm font-medium mb-3" style={{ color: cursorColors.textPrimary }}>
         {backlinks.length} {backlinks.length === 1 ? 'note' : 'notes'} linking here
       </div>
       <div className="space-y-2">
@@ -30,14 +32,17 @@ export const BacklinksView: React.FC<BacklinksViewProps> = ({ note, onBacklinkCl
           <button
             key={backlink.id}
             onClick={() => onBacklinkClick(backlink.id)}
-            className="w-full text-left px-3 py-2 bg-gray-50 hover:bg-blue-50 rounded border border-gray-200 hover:border-blue-300 transition-colors"
+            className="w-full text-left px-3 py-2 rounded border transition-colors flex items-center gap-2"
+            style={{
+              backgroundColor: cursorColors.inputBg,
+              borderColor: cursorColors.border,
+              color: cursorColors.textPrimary,
+            }}
           >
-            <div className="flex items-center gap-2">
-              <span className="text-xs">🔗</span>
-              <span className="text-sm text-gray-800 truncate">
-                {backlink.title}
-              </span>
-            </div>
+            <LinkIcon className="w-4 h-4" style={{ color: cursorColors.textMuted }} />
+            <span className="text-sm truncate">
+              {backlink.title}
+            </span>
           </button>
         ))}
       </div>

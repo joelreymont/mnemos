@@ -121,3 +121,6 @@ packages/llm-runner/models/*.bin
 # Backup files
 *.bak
 *.backup
+
+# Screenshots
+screenshots/
