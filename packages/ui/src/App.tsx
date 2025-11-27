@@ -9,6 +9,9 @@ import { NoteEditor } from './components/NoteEditor';
 import { TagTree } from './components/TagTree';
 import { SearchModal } from './components/SearchModal';
 import { LogPanel, LogEntry } from './components/LogPanel';
+import { TabBar, OpenFile } from './components/TabBar';
+import { Breadcrumb } from './components/Breadcrumb';
+import { StatusBar } from './components/StatusBar';
 import { extractAllTags, countNotesByTag, buildTagTree, noteMatchesTagFilter } from './utils/tags';
 import {
   Search,
@@ -59,6 +62,7 @@ function App() {
   const [isNoteEditorOpen, setIsNoteEditorOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<NoteType | null>(null);
   const [cursorPosition, setCursorPosition] = useState<{ line: number; column: number } | null>(null);
+  const [openFiles, setOpenFiles] = useState<OpenFile[]>([]);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [showTagTree, setShowTagTree] = useState(true);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
@@ -261,6 +265,24 @@ function App() {
     const fileData = await loadFile(path);
     if (fileData) {
       setCurrentFile(fileData);
+      // Add to open files if not already open
+      setOpenFiles(prev => {
+        if (prev.some(f => f.path === path)) return prev;
+        return [...prev, { path, name: path.split('/').pop() || path }];
+      });
+    }
+  };
+
+  const handleCloseFile = (path: string) => {
+    setOpenFiles(prev => prev.filter(f => f.path !== path));
+    if (selectedFilePath === path) {
+      const remaining = openFiles.filter(f => f.path !== path);
+      if (remaining.length > 0) {
+        handleFileSelect(remaining[remaining.length - 1].path);
+      } else {
+        setSelectedFilePath(null);
+        setCurrentFile(null);
+      }
     }
   };
 
@@ -631,14 +653,30 @@ function App() {
           {/* Editor Group */}
           <div className="flex-1 flex min-h-0 overflow-hidden">
             {/* Main Editor */}
-            <div className="flex-1 min-w-0 overflow-hidden">
-              <CodeViewer
-                file={currentFile || undefined}
-                notes={selectedFilePath ? notes.filter(n => n.filePath === selectedFilePath) : []}
-                onASTNodeSelect={handleASTNodeSelect}
-                onNoteClick={handleNoteClickFromOverlay}
-                darkMode={true}
+            <div className="flex-1 min-w-0 overflow-hidden flex flex-col">
+              {/* Tab Bar */}
+              <TabBar
+                openFiles={openFiles}
+                activeFile={selectedFilePath}
+                onSelectFile={handleFileSelect}
+                onCloseFile={handleCloseFile}
               />
+
+              {/* Breadcrumb */}
+              {selectedFilePath && (
+                <Breadcrumb path={selectedFilePath} />
+              )}
+
+              {/* Code Viewer */}
+              <div className="flex-1 min-h-0">
+                <CodeViewer
+                  file={currentFile || undefined}
+                  notes={selectedFilePath ? notes.filter(n => n.filePath === selectedFilePath) : []}
+                  onASTNodeSelect={handleASTNodeSelect}
+                  onNoteClick={handleNoteClickFromOverlay}
+                  darkMode={true}
+                />
+              </div>
             </div>
 
             {/* Secondary sidebar resize handle */}
@@ -846,28 +884,13 @@ function App() {
           STATUS BAR - Bottom bar
           Height: 22px
           ======================================================================= */}
-      <footer
-        className="flex items-center h-[22px] px-2 flex-shrink-0"
-        style={{
-          backgroundColor: colors.statusBarBg,
-          borderTop: `1px solid ${colors.border}`,
-        }}
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1">
-            <GitBranch className="w-3 h-3" style={{ color: colors.textMuted }} />
-            <span className="text-[11px]" style={{ color: colors.textMuted }}>main</span>
-          </div>
-        </div>
-
-        <div className="flex-1" />
-
-        <div className="flex items-center gap-3">
-          <span className="text-[11px]" style={{ color: colors.textMuted }}>
-            {selectedFilePath ? selectedFilePath.split('/').pop() : 'No file selected'}
-          </span>
-        </div>
-      </footer>
+      <StatusBar
+        isConnected={connected}
+        currentFile={selectedFilePath || undefined}
+        line={cursorPosition?.line}
+        column={cursorPosition?.column}
+        gitBranch="main"
+      />
 
       {/* =======================================================================
           MODALS AND OVERLAYS

@@ -37,13 +37,16 @@ const colors = {
   text: '#E4E4E4EB',
   textMuted: '#E4E4E48D',
   textDimmed: '#E4E4E442',
-  info: '#88C0D0',
+  info: '#007FD4',
   warn: '#F1B467',
   error: '#E34671',
   debug: '#E4E4E45E',
   source: '#B48EAD',
-  listHover: '#E4E4E411',
-  listActive: '#E4E4E41E',
+  listHover: '#E4E4E41A',
+  listActive: '#0E639C',
+  inputBg: '#E4E4E40A',
+  buttonBg: '#E4E4E41A',
+  buttonHover: '#E4E4E42E',
 };
 
 const LEVEL_CONFIG = {
@@ -187,7 +190,7 @@ export const LogPanel: React.FC<LogPanelProps> = ({
                       className="flex items-center gap-1 px-2 py-0.5 text-[11px] rounded transition-colors"
                       style={{
                         color: levelFilter.has(level) ? config.color : colors.textMuted,
-                        backgroundColor: levelFilter.has(level) ? '#3c3c3c' : 'transparent',
+                        backgroundColor: levelFilter.has(level) ? colors.buttonBg : 'transparent',
                       }}
                     >
                       <Icon className="w-3 h-3" />
@@ -205,9 +208,9 @@ export const LogPanel: React.FC<LogPanelProps> = ({
                 onChange={(e) => setFilter(e.target.value)}
                 className="px-2 py-1 text-[12px] rounded w-48 focus:outline-none border"
                 style={{
-                  backgroundColor: '#3c3c3c',
+                  backgroundColor: colors.inputBg,
                   color: colors.text,
-                  borderColor: 'transparent',
+                  borderColor: colors.border,
                 }}
               />
             </>
@@ -218,8 +221,10 @@ export const LogPanel: React.FC<LogPanelProps> = ({
           <span className="text-[11px]" style={{ color: colors.textMuted }}>{logs.length} entries</span>
           <button
             onClick={onClear}
-            className="flex items-center gap-1 text-[11px] px-2 py-1 rounded transition-colors hover:bg-[#3c3c3c]"
+            className="flex items-center gap-1 text-[11px] px-2 py-1 rounded transition-colors"
             style={{ color: colors.textMuted }}
+            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.buttonHover}
+            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
           >
             <Trash2 className="w-3 h-3" />
             Clear
@@ -241,8 +246,10 @@ export const LogPanel: React.FC<LogPanelProps> = ({
               return (
                 <div
                   key={log.id}
-                  className="px-3 py-[2px] flex items-start gap-2 hover:bg-[#2a2d2e]"
+                  className="px-3 py-[2px] flex items-start gap-2"
                   style={{ backgroundColor: config.bg || 'transparent' }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.listHover}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = config.bg || 'transparent'}
                 >
                   <span style={{ color: colors.textMuted }} className="flex-shrink-0">{formatTime(log.timestamp)}</span>
                   <span className="flex items-center gap-1 flex-shrink-0" style={{ color: config.color }}>
