@@ -19,20 +19,20 @@ export const cursorColors = {
   textMuted: '#E4E4E442',
   textDimmed: '#E4E4E45E',
 
-  // Activity Bar (from Cursor theme) - using solid colors for better visibility
-  activityBarForeground: '#858585',  // Inactive icons - approximately 55% of #E4E4E4 on #141414
-  activityBarActiveForeground: '#CCCCCC',  // Active icons - approximately 92% of #E4E4E4
+  // Activity Bar (from Cursor theme)
+  activityBarForeground: '#646D72',  // Inactive icons
+  activityBarActiveForeground: '#FFFFFF',  // Active icons
 
   // Accents
-  accent: '#88C0D0',
+  accent: '#007FD4',
   accentHover: '#87A6C4',
   success: '#3FA266',
   warning: '#F1B467',
   error: '#E34671',
 
   // Lists
-  listHover: '#E4E4E411',
-  listActive: '#E4E4E41E',
+  listHover: '#E4E4E41A',
+  listActive: '#0E639C',
   listInactive: '#E4E4E411',
 
   // Tabs
