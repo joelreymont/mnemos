@@ -1,10 +1,15 @@
 # Hemis – Second Brain for Your Codebase
 
-This is a starter skeleton for the Hemis project:
+This repo is transitioning from a Common Lisp backend to a Rust backend while keeping the Emacs UI (`../emacs/`). Current state:
 
-- `backend/`: Common Lisp JSON-RPC backend over stdio (notes protocol v2)
+- `backend/`: Common Lisp JSON-RPC backend over stdio (notes protocol v2, git-aware notes with stale detection)
 - `../emacs/`: Emacs UI client (`hemis.el`) plus Doom module that talks to the backend
 
-Backend entrypoint: `sbcl --script backend/hemis.lisp`  
-Protocol details: see `../docs/PROTOCOL.md`  
-This is NOT a complete app, just a structured starting point you can evolve.
+Planned Rust layout:
+
+- Cargo workspace at repo root
+- Small crates per feature (e.g., notes, index/search, git integration) to keep rebuilds fast
+- Snapshot testing with `insta` (cargo-insta)
+
+Until the Rust backend lands, the Lisp entrypoint remains `sbcl --script backend/hemis.lisp`.  
+Protocol details: see `../docs/PROTOCOL.md`.
