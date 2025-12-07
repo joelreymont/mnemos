@@ -5,6 +5,7 @@ use notes::{self, NoteFilters};
 use rpc::{Request, Response, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, PARSE_ERROR};
 use rusqlite::Connection;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -30,6 +31,48 @@ fn resolve_project_root(provided: Option<&str>, file: &str) -> String {
         .into_owned()
 }
 
+
+/// Error handling helpers to reduce code duplication
+mod error_helpers {
+    use rpc::{Response, INTERNAL_ERROR, INVALID_PARAMS};
+
+    /// Create a "missing parameter" error response
+    pub fn missing_param(id: Option<u64>, param: &str) -> Response {
+        Response::error(id, INVALID_PARAMS, &format!("missing {}", param))
+    }
+
+    /// Create a generic "operation failed" error response
+    pub fn operation_failed(id: Option<u64>) -> Response {
+        operation_failed(id)
+    }
+
+    /// Create an invalid parameter error with a custom message
+    pub fn invalid_param(id: Option<u64>, message: impl Into<String>) -> Response {
+        Response::error(id, INVALID_PARAMS, message)
+    }
+
+    /// Create an internal error with a custom message
+    pub fn internal_error(id: Option<u64>, message: impl Into<String>) -> Response {
+        Response::error(id, INTERNAL_ERROR, message)
+    }
+}
+
+use error_helpers::*;
+
+/// Extract project root from JSON-RPC params.
+/// Tries `projectRoot` param first, then falls back to computing from `file` param.
+fn get_project_root_from_params(params: &serde_json::Value) -> Option<String> {
+    params
+        .get("projectRoot")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+        .or_else(|| {
+            params
+                .get("file")
+                .and_then(|v| v.as_str())
+                .map(|f| resolve_project_root(None, f))
+        })
+}
 use events::Event;
 
 /// Internal struct for file listing (used by index-project)
@@ -173,6 +216,13 @@ fn compute_analysis_status(analyzed: bool, analysis_stale: bool, has_file: bool)
     }
 }
 
+/// Compute SHA-256 hash of content
+fn content_hash(content: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(content.as_bytes());
+    format!("{:x}", hasher.finalize())
+}
+
 /// Read only the specified line range from a file.
 /// Line numbers are 1-indexed. Returns lines joined by newlines.
 fn read_line_range(path: &Path, start_line: usize, end_line: usize) -> std::io::Result<String> {
@@ -193,6 +243,37 @@ fn read_line_range(path: &Path, start_line: usize, end_line: usize) -> std::io::
     Ok(lines.join("\n"))
 }
 
+/// Helper to compute display position for a note.
+/// Converts from 1-based (database) to 0-based (tree-sitter) coordinates,
+/// calls compute_display_position, and converts back to 1-based.
+/// Returns the updated display line (1-based) and staleness status.
+fn compute_note_display_position(
+    parser: &mut ParserService,
+    file_path: &Path,
+    content: &str,
+    note_line: i64,
+    note_column: i64,
+    node_text_hash: Option<&str>,
+) -> (i64, bool) {
+    // Convert from 1-based (database) to 0-based (tree-sitter)
+    let ts_line = (note_line - 1).max(0) as u32;
+    let ts_column = note_column.clamp(0, i64::from(u32::MAX)) as u32;
+
+    let pos = compute_display_position(
+        parser,
+        file_path,
+        content,
+        ts_line,
+        ts_column,
+        node_text_hash,
+        20, // search_radius
+    );
+
+    // Convert result back from 0-based to 1-based (saturating to prevent overflow)
+    let display_line = i64::from(pos.line).saturating_add(1);
+    (display_line, pos.stale)
+}
+
 pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Response {
     let id = req.id.clone();
     match req.method.as_str() {
@@ -205,7 +286,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
             {
                 Response::result(id, json!({"ok": true}))
             } else {
-                Response::error(id, INVALID_PARAMS, "missing projectRoot")
+                missing_param(id, "projectRoot")
             }
         }
         "hemis/explain-region" => {
@@ -229,10 +310,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
 
             // Validate line range
             if start_line == 0 {
-                return Response::error(id, INVALID_PARAMS, "startLine must be >= 1");
+                return invalid_param(id, "startLine must be >= 1");
             }
             if end_line < start_line {
-                return Response::error(id, INVALID_PARAMS, "endLine must be >= startLine");
+                return invalid_param(id, "endLine must be >= startLine");
             }
             // Cap line range to prevent excessive memory usage (use checked_sub for overflow safety)
             const MAX_LINE_RANGE: u64 = 10_000;
@@ -247,11 +328,11 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
             // Use TryFrom for safe conversion (defensive against platform differences)
             let start_line = match usize::try_from(start_line) {
                 Ok(n) => n,
-                Err(_) => return Response::error(id, INVALID_PARAMS, "line number out of range"),
+                Err(_) => return invalid_param(id, "line number out of range"),
             };
             let end_line = match usize::try_from(end_line) {
                 Ok(n) => n,
-                Err(_) => return Response::error(id, INVALID_PARAMS, "line number out of range"),
+                Err(_) => return invalid_param(id, "line number out of range"),
             };
 
             let use_ai = req
@@ -346,10 +427,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                             Response::result(id, json!({"content": snippet, "references": []}))
                         }
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing file")
+                missing_param(id, "file")
             }
         }
         "hemis/search" => {
@@ -359,11 +440,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
             // projectRoot is optional - computed from file if not provided
-            let proj_param = req.params.get("projectRoot").and_then(|v| v.as_str());
-            let file_param = req.params.get("file").and_then(|v| v.as_str());
-            let proj = proj_param
-                .map(|s| s.to_string())
-                .or_else(|| file_param.map(|f| resolve_project_root(None, &f)));
+            let proj = get_project_root_from_params(&req.params);
             let include_notes = req
                 .params
                 .get("includeNotes")
@@ -427,16 +504,12 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                     }
                     Response::result_from(id, results)
                 }
-                Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                Err(_) => operation_failed(id),
             }
         }
         "hemis/index-project" => {
             // projectRoot is optional - computed from file if not provided
-            let proj_param = req.params.get("projectRoot").and_then(|v| v.as_str());
-            let file_param = req.params.get("file").and_then(|v| v.as_str());
-            let root_opt = proj_param
-                .map(|s| s.to_string())
-                .or_else(|| file_param.map(|f| resolve_project_root(None, f)));
+            let root_opt = get_project_root_from_params(&req.params);
             if let Some(root) = root_opt.as_deref() {
                 let mut indexed = 0;
                 let mut skipped = 0;
@@ -537,10 +610,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         }
                         Response::result(id, result)
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing projectRoot")
+                missing_param(id, "projectRoot")
             }
         }
         "hemis/save-snapshot" => {
@@ -557,10 +630,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         id,
                         json!({"ok": true, "path": path, "counts": payload.get("counts")}),
                     ),
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing path")
+                missing_param(id, "path")
             }
         }
         "hemis/load-snapshot" => {
@@ -597,35 +670,39 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                     Err(_) => Response::error(id, INTERNAL_ERROR, "failed to open snapshot file"),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing path")
+                missing_param(id, "path")
             }
         }
         "hemis/status" => {
             let proj = req.params.get("projectRoot").and_then(|v| v.as_str());
             match storage::counts(db, proj) {
-                Ok(c) => Response::result(
-                    id,
-                    json!({
-                        "ok": true,
-                        "projectRoot": proj,
-                        "counts": {
-                            "notes": c.notes,
-                            "files": c.files,
-                            "embeddings": c.embeddings,
-                            "edges": c.edges
-                        }
-                    }),
-                ),
-                Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                Ok(c) => {
+                    // Build a human-readable status display
+                    let status_display = format!(
+                        "{} notes, {} files, {} edges",
+                        c.notes, c.files, c.edges
+                    );
+                    Response::result(
+                        id,
+                        json!({
+                            "ok": true,
+                            "projectRoot": proj,
+                            "counts": {
+                                "notes": c.notes,
+                                "files": c.files,
+                                "embeddings": c.embeddings,
+                                "edges": c.edges
+                            },
+                            "statusDisplay": status_display
+                        }),
+                    )
+                }
+                Err(_) => operation_failed(id),
             }
         }
         "hemis/project-meta" => {
             // projectRoot is optional - computed from file if not provided
-            let proj_param = req.params.get("projectRoot").and_then(|v| v.as_str());
-            let file_param = req.params.get("file").and_then(|v| v.as_str());
-            let proj_opt = proj_param
-                .map(|s| s.to_string())
-                .or_else(|| file_param.map(|f| resolve_project_root(None, f)));
+            let proj_opt = get_project_root_from_params(&req.params);
             if let Some(proj) = proj_opt.as_deref() {
                 match storage::get_project_meta(db, proj) {
                     Ok(Some(meta)) => {
@@ -675,10 +752,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                             "currentCommit": current_commit
                         }))
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing projectRoot")
+                missing_param(id, "projectRoot")
             }
         }
         "hemis/buffer-context" => {
@@ -706,7 +783,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                     "language": language
                 }))
             } else {
-                Response::error(id, INVALID_PARAMS, "missing file")
+                missing_param(id, "file")
             }
         }
         "notes/anchor" => {
@@ -727,7 +804,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         "nodeTextHash": anchor.node_text_hash
                     }))
                 }
-                _ => Response::error(id, INVALID_PARAMS, "missing file, content, cursorLine, or cursorColumn")
+                _ => missing_param(id, "file, content, cursorLine, or cursorColumn")
             }
         }
         "notes/list-for-file" => {
@@ -816,10 +893,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         }
                         Response::result_from(id, notes_list)
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing file")
+                missing_param(id, "file")
             }
         }
         "notes/get-at-position" => {
@@ -878,10 +955,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                             Response::result_from(id, Option::<notes::Note>::None)
                         }
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing file, line, or content")
+                missing_param(id, "file, line, or content")
             }
         }
         "notes/list-project" => {
@@ -898,10 +975,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                     .unwrap_or(0) as usize;
                 match notes::list_project(db, proj, limit, offset) {
                     Ok(n) => Response::result_from(id, n),
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing projectRoot")
+                missing_param(id, "projectRoot")
             }
         }
         "notes/search" => {
@@ -911,11 +988,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
             // projectRoot is optional - computed from file if not provided
-            let proj_param = req.params.get("projectRoot").and_then(|v| v.as_str());
-            let file_param = req.params.get("file").and_then(|v| v.as_str());
-            let proj = proj_param
-                .map(|s| s.to_string())
-                .or_else(|| file_param.map(|f| resolve_project_root(None, f)));
+            let proj = get_project_root_from_params(&req.params);
             let limit = req
                 .params
                 .get("limit")
@@ -928,7 +1001,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                 .unwrap_or(0) as usize;
             match notes::search(db, query, proj.as_deref(), limit, offset) {
                 Ok(n) => Response::result_from(id, n),
-                Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                Err(_) => operation_failed(id),
             }
         }
         "notes/link-suggestions" => {
@@ -959,7 +1032,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         .collect();
                     Response::result_from(id, suggestions)
                 }
-                Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                Err(_) => operation_failed(id),
             }
         }
         "notes/list-by-node" => {
@@ -997,10 +1070,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                 };
                 match notes::list_by_node(db, filters) {
                     Ok(n) => Response::result_from(id, n),
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing file")
+                missing_param(id, "file")
             }
         }
         "notes/create" => {
@@ -1080,10 +1153,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         });
                         Response::result_from(id, n)
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing file")
+                missing_param(id, "file")
             }
         }
         "notes/explain-and-create" => {
@@ -1099,7 +1172,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                 (Some(file), Some(content)) => {
                     // Validate line range
                     if start_line == 0 || end_line < start_line {
-                        return Response::error(id, INVALID_PARAMS, "invalid line range");
+                        return invalid_param(id, "invalid line range");
                     }
                     let start_line_usize = start_line as usize;
                     let end_line_usize = end_line as usize;
@@ -1116,7 +1189,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         .join("\n");
 
                     if snippet.is_empty() {
-                        return Response::error(id, INVALID_PARAMS, "empty line range");
+                        return invalid_param(id, "empty line range");
                     }
 
                     // Get project root
@@ -1180,7 +1253,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         Err(_) => Response::error(id, INTERNAL_ERROR, "failed to create note"),
                     }
                 }
-                _ => Response::error(id, INVALID_PARAMS, "missing file or content")
+                _ => missing_param(id, "file or content")
             }
         }
         "notes/delete" => {
@@ -1194,10 +1267,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         }
                         Response::result(id, json!({"ok": ok}))
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing id")
+                missing_param(id, "id")
             }
         }
         "notes/update" => {
@@ -1211,10 +1284,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         });
                         Response::result_from(id, n)
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing id")
+                missing_param(id, "id")
             }
         }
         "notes/get" => {
@@ -1223,22 +1296,22 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                     Ok(n) => Response::result_from(id, n),
                     // "not found" is safe to expose (no sensitive details)
                     Err(e) if e.to_string().contains("not found") => {
-                        Response::error(id, INVALID_PARAMS, "note not found")
+                        invalid_param(id, "note not found")
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing id")
+                missing_param(id, "id")
             }
         }
         "notes/backlinks" => {
             if let Some(note_id) = req.params.get("id").and_then(|v| v.as_str()) {
                 match notes::backlinks(db, note_id) {
                     Ok(n) => Response::result_from(id, n),
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing id")
+                missing_param(id, "id")
             }
         }
         "notes/reattach" => {
@@ -1289,12 +1362,12 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                     Ok(n) => Response::result_from(id, n),
                     // "not found" is safe to expose (no sensitive details)
                     Err(e) if e.to_string().contains("not found") => {
-                        Response::error(id, INVALID_PARAMS, "note not found")
+                        invalid_param(id, "note not found")
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing id")
+                missing_param(id, "id")
             }
         }
         "notes/buffer-update" => {
@@ -1347,10 +1420,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                         }
                         Response::result_from(id, notes_list)
                     }
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing file/content")
+                missing_param(id, "file/content")
             }
         }
         "index/add-file" => {
@@ -1366,10 +1439,10 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
                 let proj = resolve_project_root(proj_param, file);
                 match idx::add_file(db, file, &proj, content) {
                     Ok(info) => Response::result_from(id, info),
-                    Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                    Err(_) => operation_failed(id),
                 }
             } else {
-                Response::error(id, INVALID_PARAMS, "missing file")
+                missing_param(id, "file")
             }
         }
         "index/search" => {
@@ -1381,7 +1454,7 @@ pub fn handle(req: Request, db: &Connection, parser: &mut ParserService) -> Resp
             let proj = req.params.get("projectRoot").and_then(|v| v.as_str());
             match idx::search(db, query, proj) {
                 Ok(results) => Response::result_from(id, results),
-                Err(_) => Response::error(id, INTERNAL_ERROR, "operation failed"),
+                Err(_) => operation_failed(id),
             }
         }
         "shutdown" => Response::result(id, json!("shutting down")),

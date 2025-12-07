@@ -1741,14 +1741,13 @@ fn dynamic_grammar_fetch_build_and_use() -> anyhow::Result<()> {
     let db = NamedTempFile::new()?;
     let project_dir = tempfile::tempdir()?;
 
-    // Create languages.toml with JSON grammar source
+    // Create languages.toml with test_json grammar (local, no network dependency)
     let languages_toml = r#"
 [[grammar]]
-name = "json"
-source = { git = "https://github.com/tree-sitter/tree-sitter-json" }
+name = "test_json"
 
 [[language]]
-name = "json"
+name = "test_json"
 file-types = ["json"]
 skip-nodes = ["string", "number", "true", "false", "null"]
 container-nodes = ["document", "object", "array"]
@@ -1757,28 +1756,40 @@ container-nodes = ["document", "object", "array"]
 
     let config_path = config_dir.path().to_string_lossy().to_string();
 
-    // Fetch the JSON grammar
-    let fetch_output = cargo_bin_cmd!("hemis")
-        .env("HEMIS_CONFIG_DIR", &config_path)
-        .args(["grammar", "fetch", "json"])
-        .output()?;
+    // HERMETIC: Copy test grammar fixtures directly to sources directory
+    // This eliminates network dependency on github.com
+    let fixture_grammar_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
+        .join("test_grammar");
 
-    if !fetch_output.status.success() {
-        eprintln!(
-            "grammar fetch failed: {}",
-            String::from_utf8_lossy(&fetch_output.stderr)
-        );
-        anyhow::bail!("grammar fetch failed");
-    }
+    let sources_dir = config_dir
+        .path()
+        .join("grammars")
+        .join("sources")
+        .join("test_json");
+    fs::create_dir_all(&sources_dir)?;
+
+    // Copy grammar files
+    fs::copy(
+        fixture_grammar_path.join("grammar.js"),
+        sources_dir.join("grammar.js"),
+    )?;
+
+    let src_dir = sources_dir.join("src");
+    fs::create_dir_all(&src_dir)?;
+    fs::copy(
+        fixture_grammar_path.join("src").join("parser.c"),
+        src_dir.join("parser.c"),
+    )?;
 
     // Verify sources directory was created
-    let sources_dir = config_dir.path().join("grammars").join("sources").join("json");
-    assert!(sources_dir.exists(), "Grammar source should be fetched");
+    assert!(sources_dir.exists(), "Grammar source should exist");
 
-    // Build the JSON grammar
+    // Build the test_json grammar
     let build_output = cargo_bin_cmd!("hemis")
         .env("HEMIS_CONFIG_DIR", &config_path)
-        .args(["grammar", "build", "json"])
+        .args(["grammar", "build", "test_json"])
         .output()?;
 
     eprintln!(
@@ -1797,11 +1808,11 @@ container-nodes = ["document", "object", "array"]
     // Verify grammar was built (either .so or .dylib depending on platform)
     // tree-sitter CLI outputs as libtree-sitter-<name>.<ext>
     let grammars_dir = config_dir.path().join("grammars");
-    let so_path = grammars_dir.join("libtree-sitter-json.so");
-    let dylib_path = grammars_dir.join("libtree-sitter-json.dylib");
+    let so_path = grammars_dir.join("libtree-sitter-test_json.so");
+    let dylib_path = grammars_dir.join("libtree-sitter-test_json.dylib");
     assert!(
         so_path.exists() || dylib_path.exists(),
-        "Grammar should be built as libtree-sitter-json.so or .dylib"
+        "Grammar should be built as libtree-sitter-test_json.so or .dylib"
     );
 
     // Create a JSON file for testing

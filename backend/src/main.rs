@@ -106,6 +106,10 @@ fn run_stdio_mode(config: &ResolvedConfig) -> Result<()> {
     let conn = connect(&config.db_path)?;
     backend::preload::sanity_check(&conn)?;
 
+    // CRITICAL: Initialize job queue before handling requests.
+    // Required for async index-project (sync=false). Tests will fail without this!
+    backend::jobs::init_job_queue(config.db_path.clone());
+
     let mut parser = create_parser_service();
     let mut stdin = io::stdin().lock();
     let mut stdout = io::stdout().lock();
