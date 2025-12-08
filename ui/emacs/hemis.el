@@ -866,7 +866,7 @@ With prefix arg or INCLUDE-AI non-nil, also run AI analysis."
            (indexed (alist-get 'indexed resp))
            ;; Backend guarantees statusMessage
            (status-msg (alist-get 'statusMessage resp)))
-      (message "Hemis: %s in %s" status-msg root)))))
+      (message "Hemis: %s in %s" status-msg root))))
 
 (defun hemis-index-project-ai (&optional root)
   "Index all files under ROOT and run AI analysis."
