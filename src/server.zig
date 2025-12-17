@@ -184,7 +184,7 @@ fn getHemisDir(alloc: Allocator) ![]const u8 {
     return error.NoHomeDir;
 }
 
-/// Run the server
+/// Run the server with default paths
 pub fn run(alloc: Allocator) !void {
     const hemis_dir = try getHemisDir(alloc);
     defer alloc.free(hemis_dir);
@@ -195,6 +195,11 @@ pub fn run(alloc: Allocator) !void {
     const db_path = try std.fmt.allocPrint(alloc, "{s}/hemis.db", .{hemis_dir});
     defer alloc.free(db_path);
 
+    try runWithPaths(alloc, socket_path, db_path);
+}
+
+/// Run the server with explicit paths
+pub fn runWithPaths(alloc: Allocator, socket_path: []const u8, db_path: []const u8) !void {
     var srv = try Server.init(alloc, socket_path, db_path);
     defer srv.deinit();
 
