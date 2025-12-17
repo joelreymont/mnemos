@@ -87,4 +87,5 @@ test "basic" {
     _ = @import("rpc.zig");
     _ = @import("server.zig");
     _ = @import("storage.zig");
+    _ = @import("ai.zig");
 }
