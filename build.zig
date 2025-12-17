@@ -20,6 +20,10 @@ pub fn build(b: *std.Build) void {
     exe.linkSystemLibrary("sqlite3");
     exe.linkLibC();
 
+    // Link tree-sitter
+    exe.linkSystemLibrary("tree-sitter");
+    exe.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
+
     b.installArtifact(exe);
 
     const run_cmd = b.addRunArtifact(exe);
@@ -45,6 +49,10 @@ pub fn build(b: *std.Build) void {
     // Link SQLite for tests too
     exe_unit_tests.linkSystemLibrary("sqlite3");
     exe_unit_tests.linkLibC();
+
+    // Link tree-sitter for tests
+    exe_unit_tests.linkSystemLibrary("tree-sitter");
+    exe_unit_tests.addIncludePath(.{ .cwd_relative = "/opt/homebrew/include" });
 
     const run_exe_unit_tests = b.addRunArtifact(exe_unit_tests);
 
