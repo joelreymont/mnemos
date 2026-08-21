@@ -32,9 +32,11 @@ fn load_config() -> Config {
     f:close()
   end
 
-  -- Stop any existing RPC connection
+  -- Stop any existing connections
   local rpc = require("mnemos.rpc")
+  local events = require("mnemos.events")
   rpc.stop()
+  events.stop()
 
   -- Configure mnemos
   local config = require("mnemos.config")
@@ -50,13 +52,44 @@ fn load_config() -> Config {
   -- Open the file in a buffer
   vim.cmd("edit " .. resolved_file)
   local buf = vim.api.nvim_get_current_buf()
+  vim.bo[buf].filetype = "rust"
+
+  -- Start RPC and wait for connection (starts backend)
+  local rpc_connected = false
+  rpc.start(function(ok)
+    rpc_connected = ok
+  end)
+  helpers.wait_for(function() return rpc_connected end, 10000)
+
+  -- Full setup to register event handlers
+  local mnemos = require("mnemos")
+  mnemos.setup({
+    backend = vim.g.mnemos_test_backend,
+    mnemos_dir = test_dir,
+    auto_refresh = false,
+    keymaps = false,
+  })
+
+  -- Wait for events socket to connect (with retries)
+  local events_connected = helpers.wait_for(function()
+    local uv = vim.uv or vim.loop
+    uv.run("nowait")
+    return events.is_connected()
+  end, 10000)
+
+  if not events_connected then
+    vim.notify("Events not connected - tests will use fallback refresh", vim.log.levels.WARN)
+  end
 
   return {
     dir = test_dir,
     file = resolved_file,
     buf = buf,
     rpc = rpc,
+    events = events,
+    mnemos = mnemos,
     cleanup = function()
+      events.stop()
       rpc.stop()
       vim.cmd("bdelete! " .. buf)
       os.remove(test_dir .. "/mnemos.lock")
@@ -101,6 +134,7 @@ describe("explain_region end-to-end", function()
     local note_displayed = false
     local test_done = false
     local test_error = nil
+    local ai_started = false
 
     -- Start RPC connection first
     env.rpc.start(function(ok)
@@ -133,6 +167,13 @@ describe("explain_region end-to-end", function()
       vim.uv.run("nowait")
       vim.wait(500, function() return test_done end, 100)
 
+      if commands.explain_region_in_progress then
+        ai_started = true
+      elseif ai_started and not note_created and test_error == nil then
+        test_error = "AI request finished without creating a note"
+        test_done = true
+      end
+
       -- Check if a note was created by looking at extmarks
       local ns = display.ns_id
       if ns then
@@ -158,8 +199,14 @@ describe("explain_region end-to-end", function()
           file = env.file,
           projectRoot = env.dir,
         }, function(err, res)
-          if not err and res and #res > 0 then
+          if err and test_error == nil then
+            test_error = "notes/list-for-file error: " .. (err.message or vim.inspect(err))
+            test_done = true
+          end
+          local notes = helpers.unwrap_notes(res)
+          if not err and notes and #notes > 0 then
             note_created = true
+            test_done = true
           end
           list_done = true
         end)

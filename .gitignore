@@ -31,3 +31,4 @@ zig-out/
 *.backup
 .mnemos/
 .dots/
+test-snapshot.json

@@ -40,6 +40,31 @@ async function waitForSocket(socketPath: string, timeoutMs: number): Promise<boo
   return false;
 }
 
+function countNoteFiles(notesDir: string): number {
+  if (!fs.existsSync(notesDir)) {
+    return 0;
+  }
+  const entries = fs.readdirSync(notesDir);
+  let count = 0;
+  for (const entry of entries) {
+    if (entry.endsWith('.md')) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+async function waitForNoteCount(notesDir: string, minCount: number, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (countNoteFiles(notesDir) >= minCount) {
+      return true;
+    }
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  return false;
+}
+
 // Start backend server and wait for it to be ready
 async function startBackend(backend: string, mnemosDir: string, notesPath: string): Promise<ChildProcess> {
   const env: Record<string, string> = {
@@ -92,6 +117,7 @@ impl Server {
 let app: ElectronApplication;
 let window: Page;
 let testDir: string;
+let notesPath: string;
 let vscodePath: string;
 let backendProc: ChildProcess | null = null;
 
@@ -114,7 +140,7 @@ test.beforeEach(async () => {
   fs.writeFileSync(testFile, DEMO_CODE);
 
   const backend = findBackend()!;
-  const notesPath = path.join(testDir, 'notes');
+  notesPath = path.join(testDir, 'notes');
 
   // Start backend server BEFORE VS Code
   console.log('Starting backend server...');
@@ -707,6 +733,11 @@ test.describe('Demo Workflow E2E', () => {
 
 // Tests that require AI provider - skipped by default, run with MNEMOS_AI_PROVIDER set
 test.describe('AI Features E2E', () => {
+  const aiTimeoutMs = Number(process.env['MNEMOS_AI_TEST_TIMEOUT_MS']) || 180000;
+  const aiTestTimeoutMs = Math.max(120000, aiTimeoutMs + 60000);
+
+  test.describe.configure({ timeout: aiTestTimeoutMs });
+
   // Skip entire suite if no AI provider configured
   test.beforeEach(async () => {
     if (!process.env['MNEMOS_AI_PROVIDER']) {
@@ -727,10 +758,14 @@ test.describe('AI Features E2E', () => {
     await window.keyboard.up('Shift');
     await window.waitForTimeout(500);
 
+    const initialCount = countNoteFiles(notesPath);
     // Run AI explain region command
     await runCommand(window, 'Mnemos:Explain Region (AI)');
-    // AI takes longer
-    await window.waitForTimeout(10000);
+    const noteCreated = await waitForNoteCount(notesPath, initialCount + 1, aiTimeoutMs);
+    expect(noteCreated).toBeTruthy();
+
+    await runCommand(window, 'Mnemos:Refresh Notes');
+    await window.waitForTimeout(1000);
 
     // Screenshot showing AI result
     await window.screenshot({ path: path.join(testDir, 'explain-region-ai.png') });
@@ -757,11 +792,11 @@ test.describe('AI Features E2E', () => {
     // Screenshot showing selection
     await window.screenshot({ path: path.join(testDir, 'demo-selection.png') });
 
+    const initialCount = countNoteFiles(notesPath);
     // Run AI explain region command
     await runCommand(window, 'Mnemos:Explain Region (AI)');
-
-    // Wait for AI to respond and note to be created (AI takes longer)
-    await window.waitForTimeout(15000);
+    const firstNoteCreated = await waitForNoteCount(notesPath, initialCount + 1, aiTimeoutMs);
+    expect(firstNoteCreated).toBeTruthy();
 
     // Screenshot after AI completes
     await window.screenshot({ path: path.join(testDir, 'demo-after-ai.png') });
@@ -804,7 +839,8 @@ test.describe('AI Features E2E', () => {
 
     // Run AI explain region again for detailed explanation
     await runCommand(window, 'Mnemos:Explain Region (AI)');
-    await window.waitForTimeout(15000);
+    const secondNoteCreated = await waitForNoteCount(notesPath, initialCount + 2, aiTimeoutMs);
+    expect(secondNoteCreated).toBeTruthy();
 
     // Refresh notes
     await runCommand(window, 'Mnemos:Refresh Notes');
